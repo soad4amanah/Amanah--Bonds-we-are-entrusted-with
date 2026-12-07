@@ -1,4 +1,4 @@
-import { BOND_STYLES, type TreeBand, type TreeEdge, type TreeNode } from './family-tree.ts';
+import { BOND_STYLES, NODE_HEIGHT, type TreeBand, type TreeEdge, type TreeNode } from './family-tree.ts';
 import { type Branch } from './people.ts';
 
 export interface ExportLayout {
@@ -35,13 +35,12 @@ export function buildExportSvg(layout: ExportLayout): { svg: string; width: numb
   out.push(`<text x="${PAD}" y="${PAD + 4}" font-family="${SERIF}" font-size="26" fill="#2b5c63">Amanah \u00b7 Family Tree</text>`);
   out.push(`<g transform="translate(${PAD} ${PAD + 56})">`);
   layout.bands.forEach((b, i) => {
-    const next = layout.bands[i + 1]?.y ?? layout.height;
-    if (i % 2 === 0) out.push(`<rect x="-24" y="${b.y - 44}" width="${layout.width + 48}" height="${Math.max(0, next - b.y)}" rx="18" fill="#f3ebdd"/>`);
+    if (i % 2 === 0) out.push(`<rect x="-24" y="${b.y - 44}" width="${layout.width + 48}" height="${NODE_HEIGHT + 72}" rx="20" fill="#f3ebdd"/>`);
     out.push(`<text x="-8" y="${b.y - 20}" font-family="${SANS}" font-size="11" letter-spacing="2" fill="#8a7d6c">${esc(b.label.toUpperCase())}</text>`);
   });
   for (const e of layout.edges) {
     const st = BOND_STYLES[e.kind];
-    out.push(`<path d="${esc(e.path)}" fill="none" stroke="${st.color}" stroke-width="2.2" stroke-linecap="round"${st.dash ? ` stroke-dasharray="${st.dash}"` : ''}/>`);
+    out.push(`<path d="${esc(e.path)}" fill="none" stroke="${st.color}" stroke-width="2.1" stroke-opacity="0.72" stroke-linecap="round"${st.dash ? ` stroke-dasharray="${st.dash}"` : ''}/>`);
   }
   for (const n of layout.nodes) {
     const p = n.person;

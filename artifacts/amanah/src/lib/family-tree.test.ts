@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { seedPeople, ROOT_ID, type Person } from './people.ts';
-import { buildTreeLayout, getDirectConnections, getPathToYou, isTreeEdgeHighlighted, matchesTreeFilter, TREE_FILTERS } from './family-tree.ts';
+import { buildTreeLayout, getDirectConnections, getPathToYou, getTreeFocusState, isTreeEdgeHighlighted, matchesTreeFilter, TREE_FILTERS } from './family-tree.ts';
 import { getMahramAwareness } from './mahram.ts';
 import { buildExportSvg } from './tree-export.ts';
 
@@ -32,36 +32,77 @@ test('separation passes keep all cards inside bounds and non-overlapping', () =>
   }
 });
 
-test('SVG routes detour around intermediate cards and preserve real anchors', () => {
+test('SVG routes use smooth staggered curves, detour around intermediate cards, and preserve real anchors', () => {
+  const startPointsBySource = new Map<string, number[]>();
   for (const edge of layout.edges) {
     const p = people.find((person) => person.id === edge.target)!;
     assert.equal(edge.source, p.parentId);
     assert.match(edge.path, /^M /);
     assert.ok(!/NaN|Infinity/.test(edge.path));
-    const parts = [...edge.path.matchAll(/([MLQ])\s+([-\d.]+)\s+([-\d.]+)(?:\s+([-\d.]+)\s+([-\d.]+))?/g)];
+    const parts = [...edge.path.matchAll(/([MLQC])\s+([-\d.]+)\s+([-\d.]+)(?:\s+([-\d.]+)\s+([-\d.]+))?(?:\s+([-\d.]+)\s+([-\d.]+))?/g)];
     let from = { x: 0, y: 0 };
     for (const match of parts) {
-      const control = { x: Number(match[2]), y: Number(match[3]) };
-      const to = match[1] === 'Q' ? { x: Number(match[4]), y: Number(match[5]) } : control;
-      if (match[1] !== 'M') {
-        for (let i = 0; i <= 30; i++) {
-          const t = i / 30;
-          const sample = match[1] === 'Q'
-            ? { x: (1 - t) ** 2 * from.x + 2 * t * (1 - t) * control.x + t ** 2 * to.x, y: (1 - t) ** 2 * from.y + 2 * t * (1 - t) * control.y + t ** 2 * to.y }
-            : { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
-          for (const node of layout.nodes) {
-            if (node.id === edge.source || node.id === edge.target) continue;
-            assert.ok(!(sample.x > node.x && sample.x < node.x + node.width && sample.y > node.y && sample.y < node.y + node.height),
-              `${edge.id} crosses ${node.id}`);
+      const cmd = match[1];
+      if (cmd === 'M') {
+        from = { x: Number(match[2]), y: Number(match[3]) };
+        const arr = startPointsBySource.get(`${edge.source}:${from.y}`) ?? [];
+        arr.push(from.x);
+        startPointsBySource.set(`${edge.source}:${from.y}`, arr);
+        continue;
+      }
+      const p1 = { x: Number(match[2]), y: Number(match[3]) };
+      const p2 = cmd === 'Q' || cmd === 'C' ? { x: Number(match[4]), y: Number(match[5]) } : p1;
+      const to = cmd === 'C' ? { x: Number(match[6]), y: Number(match[7]) } : cmd === 'Q' ? p2 : p1;
+      for (let i = 0; i <= 30; i++) {
+        const t = i / 30;
+        const u = 1 - t;
+        const sample = cmd === 'C'
+          ? {
+            x: u ** 3 * from.x + 3 * u ** 2 * t * p1.x + 3 * u * t ** 2 * p2.x + t ** 3 * to.x,
+            y: u ** 3 * from.y + 3 * u ** 2 * t * p1.y + 3 * u * t ** 2 * p2.y + t ** 3 * to.y,
           }
+          : cmd === 'Q'
+            ? { x: u ** 2 * from.x + 2 * t * u * p1.x + t ** 2 * to.x, y: u ** 2 * from.y + 2 * t * u * p1.y + t ** 2 * to.y }
+            : { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
+        for (const node of layout.nodes) {
+          if (node.id === edge.source || node.id === edge.target) continue;
+          assert.ok(!(sample.x > node.x && sample.x < node.x + node.width && sample.y > node.y && sample.y < node.y + node.height),
+            `${edge.id} crosses ${node.id} at (${sample.x.toFixed(1)}, ${sample.y.toFixed(1)})`);
         }
       }
       from = to;
     }
   }
+  // Parallel edges leaving the same side of a node use staggered x departure ports.
+  for (const [key, xs] of startPointsBySource.entries()) {
+    if (xs.length > 1) assert.equal(new Set(xs).size, xs.length, `overlapping ports on ${key}`);
+  }
+  assert.ok(layout.edges.some((e) => e.path.includes(' C ')));
   assert.equal(layout.edges.find((e) => e.target === cousin.id)!.kind, 'cousin');
   assert.equal(layout.edges.find((e) => e.target === 'seed-father')!.kind, 'immediate');
   assert.equal(layout.edges.find((e) => e.target === 'seed-neighbor')!.kind, 'circle');
+});
+
+test('focus state isolates only relevant bonds for a selected person or active filter', () => {
+  const overview = getTreeFocusState(layout, people, ROOT_ID, 'All');
+  assert.equal(overview.hasFocus, false);
+
+  const cousinFocus = getTreeFocusState(layout, people, cousin.id, 'All');
+  assert.equal(cousinFocus.hasFocus, true);
+  assert.ok(cousinFocus.primaryNodeIds.has(cousin.id));
+  assert.ok(cousinFocus.primaryNodeIds.has(aunt.id));
+  assert.ok(cousinFocus.primaryNodeIds.has('seed-mother'));
+  assert.ok(cousinFocus.primaryNodeIds.has(ROOT_ID));
+  assert.ok(!cousinFocus.primaryNodeIds.has('seed-father'));
+  assert.ok(cousinFocus.primaryEdgeIds.has(`bond-${cousin.id}`));
+  assert.ok(cousinFocus.primaryEdgeIds.has(`bond-${aunt.id}`));
+  assert.ok(cousinFocus.primaryEdgeIds.has('bond-seed-mother'));
+  assert.ok(!cousinFocus.primaryEdgeIds.has('bond-seed-father'));
+
+  const friendsFocus = getTreeFocusState(layout, people, ROOT_ID, 'Friends');
+  assert.equal(friendsFocus.hasFocus, true);
+  assert.ok(friendsFocus.primaryNodeIds.has(ROOT_ID));
+  assert.ok(!friendsFocus.primaryEdgeIds.has('bond-seed-father'));
 });
 
 test('filters honor multi-role records and never highlight unrelated root cross-lines', () => {

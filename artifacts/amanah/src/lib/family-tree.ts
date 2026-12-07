@@ -11,10 +11,21 @@ export const BOND_STYLES: Record<BondKind, { color: string; dash: string; label:
 };
 export const NODE_WIDTH = 220;
 export const NODE_HEIGHT = 112;
+export const ROW_GAP = 288;
+export const TOP_PAD = 96;
+const MIN_COL_GAP = 84;
+const INIT_COL_GAP = 96;
 export interface TreeNode { id: string; x: number; y: number; width: number; height: number; tier: number; person?: Person }
 export interface TreeEdge { id: string; source: string; target: string; kind: BondKind; path: string }
 export interface TreeBand { label: string; y: number }
 export interface TreeLayout { nodes: TreeNode[]; edges: TreeEdge[]; bands: TreeBand[]; width: number; height: number }
+export interface TreeFocusState {
+  hasFocus: boolean;
+  primaryNodeIds: Set<string>;
+  secondaryNodeIds: Set<string>;
+  primaryEdgeIds: Set<string>;
+  secondaryEdgeIds: Set<string>;
+}
 interface Point { x: number; y: number }
 
 const TIER_LABELS = ['Roots & Elders', 'Parents & Aunts/Uncles', 'Extended & Siblings', 'Close Friends', 'Mentors & Neighbors'];
@@ -60,6 +71,72 @@ export function isTreeEdgeHighlighted(edge: TreeEdge, people: Person[], filter: 
     (edge.source === ROOT_ID || (!!source && matchesTreeFilter(source, filter)));
 }
 
+export function getTreeFocusState(
+  layout: TreeLayout,
+  people: Person[],
+  selectedId: string,
+  filter: TreeFilter,
+): TreeFocusState {
+  const personFocused = selectedId !== ROOT_ID && people.some((p) => p.id === selectedId);
+  const filterActive = filter !== 'All';
+
+  if (!personFocused && !filterActive) {
+    return {
+      hasFocus: false,
+      primaryNodeIds: new Set(layout.nodes.map((n) => n.id)),
+      secondaryNodeIds: new Set(),
+      primaryEdgeIds: new Set(layout.edges.map((e) => e.id)),
+      secondaryEdgeIds: new Set(),
+    };
+  }
+
+  const primaryNodeIds = new Set<string>();
+  const secondaryNodeIds = new Set<string>();
+  const primaryEdgeIds = new Set<string>();
+  const secondaryEdgeIds = new Set<string>();
+
+  if (personFocused) {
+    const path = getPathToYou(people, selectedId);
+    for (const id of path) primaryNodeIds.add(id);
+
+    const pathPairs = new Set<string>();
+    for (let i = 0; i < path.length - 1; i++) {
+      pathPairs.add(`${path[i + 1]}->${path[i]}`);
+    }
+
+    for (const edge of layout.edges) {
+      if (pathPairs.has(`${edge.source}->${edge.target}`) || edge.source === selectedId) {
+        primaryEdgeIds.add(edge.id);
+        primaryNodeIds.add(edge.source);
+        primaryNodeIds.add(edge.target);
+      }
+    }
+
+    if (filterActive) {
+      for (const p of people) {
+        if (matchesTreeFilter(p, filter) && !primaryNodeIds.has(p.id)) {
+          secondaryNodeIds.add(p.id);
+        }
+      }
+      for (const edge of layout.edges) {
+        if (!primaryEdgeIds.has(edge.id) && isTreeEdgeHighlighted(edge, people, filter)) {
+          secondaryEdgeIds.add(edge.id);
+        }
+      }
+    }
+  } else {
+    primaryNodeIds.add(ROOT_ID);
+    for (const p of people) {
+      if (matchesTreeFilter(p, filter)) primaryNodeIds.add(p.id);
+    }
+    for (const edge of layout.edges) {
+      if (isTreeEdgeHighlighted(edge, people, filter)) primaryEdgeIds.add(edge.id);
+    }
+  }
+
+  return { hasFocus: true, primaryNodeIds, secondaryNodeIds, primaryEdgeIds, secondaryEdgeIds };
+}
+
 function tierFor(p: Person): number {
   if (hasRole(p, ['grandmother', 'grandfather', 'grandma', 'grandpa', 'elder'])) return 0;
   if (hasRole(p, ['mother', 'mom', 'mum', 'father', 'dad', 'aunt', 'uncle'])) return 1;
@@ -95,7 +172,9 @@ function bondKind(p: Person, parent: Person | undefined): BondKind {
   return 'circle';
 }
 
-/** Round orthogonal corners without moving a segment out of its obstacle-free corridor. */
+const fmt = (n: number) => Math.round(n * 10) / 10;
+
+/** Round orthogonal corners smoothly without moving a segment out of its obstacle-free corridor. */
 function roundedPath(points: Point[]): string {
   if (!points.length) return '';
   const clean = points.filter((point, i) => i === 0 || point.x !== points[i - 1].x || point.y !== points[i - 1].y);
@@ -103,29 +182,112 @@ function roundedPath(points: Point[]): string {
     !((clean[i - 1].x === point.x && point.x === clean[i + 1].x) ||
       (clean[i - 1].y === point.y && point.y === clean[i + 1].y)));
   const distance = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-  let path = `M ${corners[0].x} ${corners[0].y}`;
+  let path = `M ${fmt(corners[0].x)} ${fmt(corners[0].y)}`;
   for (let i = 1; i < corners.length - 1; i++) {
     const prev = corners[i - 1], point = corners[i], next = corners[i + 1];
-    const radius = Math.min(10, distance(prev, point) / 2, distance(point, next) / 2);
+    const radius = Math.min(26, distance(prev, point) / 2, distance(point, next) / 2);
     const before = { x: point.x + (prev.x - point.x) * radius / distance(prev, point), y: point.y + (prev.y - point.y) * radius / distance(prev, point) };
     const after = { x: point.x + (next.x - point.x) * radius / distance(point, next), y: point.y + (next.y - point.y) * radius / distance(point, next) };
-    path += ` L ${before.x} ${before.y} Q ${point.x} ${point.y} ${after.x} ${after.y}`;
+    path += ` L ${fmt(before.x)} ${fmt(before.y)} Q ${fmt(point.x)} ${fmt(point.y)} ${fmt(after.x)} ${fmt(after.y)}`;
   }
   const end = corners[corners.length - 1];
-  return `${path} L ${end.x} ${end.y}`;
+  return `${path} L ${fmt(end.x)} ${fmt(end.y)}`;
 }
 
-/** A small rectilinear visibility grid routes around every unrelated card, not through it. */
-function routeEdge(source: TreeNode, target: TreeNode, nodes: TreeNode[], width: number, height: number): string {
-  const down = target.y > source.y;
-  const sameRow = target.y === source.y;
-  const portA = { x: source.x + source.width / 2, y: down ? source.y + source.height : source.y };
-  const portB = { x: target.x + target.width / 2, y: down || sameRow ? target.y : target.y + target.height };
-  const start = { x: portA.x, y: portA.y + (down ? 20 : -20) };
-  const end = { x: portB.x, y: portB.y + (down || sameRow ? -20 : 20) };
-  const obstacles = nodes.map((node) => ({ left: node.x - 12, right: node.x + node.width + 12, top: node.y - 12, bottom: node.y + node.height + 12 }));
-  const xs = [...new Set([24, width - 24, start.x, end.x, ...nodes.flatMap((n) => [n.x - 20, n.x + n.width + 20])])].sort((a, b) => a - b);
-  const ys = [...new Set([24, height - 24, start.y, end.y, ...nodes.flatMap((n) => [n.y - 20, n.y + n.height + 20])])].sort((a, b) => a - b);
+function laneOffsetFor(index: number, count: number, step: number, maxOffset: number): number {
+  if (count <= 1) return 0;
+  const centered = index - (count - 1) / 2;
+  return Math.max(-maxOffset, Math.min(maxOffset, centered * step));
+}
+
+function portXFor(node: TreeNode, index: number, count: number): number {
+  const usable = Math.min(node.width - 56, Math.max(0, (count - 1) * 18));
+  if (count <= 1 || usable <= 0) return node.x + node.width / 2;
+  return node.x + node.width / 2 - usable / 2 + (index / (count - 1)) * usable;
+}
+
+/** Staggered smooth cubic Bezier for adjacent tiers and same-tier arcs; staggered visibility grid for multi-tier edges. */
+function routeEdge(
+  source: TreeNode,
+  target: TreeNode,
+  nodes: TreeNode[],
+  rows: TreeNode[][],
+  width: number,
+  height: number,
+  sx: number,
+  tx: number,
+  corridorOffset: number,
+  sameTierIndex: number,
+): string {
+  const tierDiff = target.tier - source.tier;
+
+  // Adjacent-tier: open vertical corridor between rows — route as a smooth cubic Bezier S-curve.
+  if (Math.abs(tierDiff) === 1) {
+    const down = tierDiff > 0;
+    const sy = down ? source.y + source.height : source.y;
+    const ty = down ? target.y : target.y + target.height;
+    const midY = (sy + ty) / 2 + corridorOffset;
+    return `M ${fmt(sx)} ${fmt(sy)} C ${fmt(sx)} ${fmt(midY)} ${fmt(tx)} ${fmt(midY)} ${fmt(tx)} ${fmt(ty)}`;
+  }
+
+  // Same-tier: route as a gentle staggered cubic Bezier arch above the row in the open corridor.
+  if (tierDiff === 0) {
+    const sy = source.y;
+    const ty = target.y;
+    const archHeight = Math.min(72, 34 + sameTierIndex * 14);
+    const cy = sy - archHeight;
+    return `M ${fmt(sx)} ${fmt(sy)} C ${fmt(sx)} ${fmt(cy)} ${fmt(tx)} ${fmt(cy)} ${fmt(tx)} ${fmt(ty)}`;
+  }
+
+  // Multi-tier: route around intermediate cards using a staggered rectilinear visibility grid with wide rounded bends.
+  const down = tierDiff > 0;
+  const portA = { x: sx, y: down ? source.y + source.height : source.y };
+  const portB = { x: tx, y: down ? target.y : target.y + target.height };
+  const leadA = Math.max(18, Math.min(54, 30 + corridorOffset * 0.5));
+  const leadB = Math.max(18, Math.min(54, 30 - corridorOffset * 0.5));
+  const start = { x: portA.x, y: portA.y + (down ? leadA : -leadA) };
+  const end = { x: portB.x, y: portB.y + (down ? -leadB : leadB) };
+  const obstacles = nodes.map((node) => ({ left: node.x - 10, right: node.x + node.width + 10, top: node.y - 10, bottom: node.y + node.height + 10 }));
+
+  const gapMidsX: number[] = [];
+  for (const row of rows) {
+    const sorted = [...row].sort((a, b) => a.x - b.x);
+    for (let i = 0; i < sorted.length - 1; i++) {
+      const gapLeft = sorted[i].x + sorted[i].width;
+      const gapRight = sorted[i + 1].x;
+      if (gapRight - gapLeft >= 32) {
+        const mid = (gapLeft + gapRight) / 2;
+        const clampedShift = Math.max(-(gapRight - gapLeft) / 2 + 16, Math.min((gapRight - gapLeft) / 2 - 16, corridorOffset * 0.55));
+        gapMidsX.push(mid + clampedShift);
+      }
+    }
+  }
+
+  const corridorYs: number[] = [];
+  for (let t = 0; t < TIER_LABELS.length - 1; t++) {
+    const rowBottom = TOP_PAD + t * ROW_GAP + NODE_HEIGHT;
+    const nextTop = TOP_PAD + (t + 1) * ROW_GAP;
+    const mid = (rowBottom + nextTop) / 2;
+    corridorYs.push(mid + corridorOffset);
+  }
+
+  const xs = [...new Set([
+    28,
+    width - 28,
+    start.x,
+    end.x,
+    ...gapMidsX,
+    ...nodes.flatMap((n) => [n.x - 18, n.x + n.width + 18]),
+  ])].sort((a, b) => a - b);
+  const ys = [...new Set([
+    28,
+    height - 28,
+    start.y,
+    end.y,
+    ...corridorYs,
+    ...nodes.flatMap((n) => [n.y - 22, n.y + n.height + 22]),
+  ])].sort((a, b) => a - b);
+
   const key = (x: number, y: number) => x * ys.length + y;
   const point = (id: number): Point => ({ x: xs[Math.floor(id / ys.length)], y: ys[id % ys.length] });
   const startId = key(xs.indexOf(start.x), ys.indexOf(start.y));
@@ -153,14 +315,18 @@ function routeEdge(source: TreeNode, target: TreeNode, nodes: TreeNode[], width:
     pending.delete(current);
     visited.add(current);
     const ix = Math.floor(current / ys.length), iy = current % ys.length;
+    const prevId = cameFrom.get(current);
+    const prevPt = prevId !== undefined ? point(prevId) : null;
+    const curPt = point(current);
     const neighbors = [[ix - 1, iy], [ix + 1, iy], [ix, iy - 1], [ix, iy + 1]];
     for (const [nx, ny] of neighbors) {
       if (nx < 0 || nx >= xs.length || ny < 0 || ny >= ys.length) continue;
       const next = key(nx, ny);
       if (visited.has(next)) continue;
-      const a = point(current), b = point(next);
-      if (blocked(a, b)) continue;
-      const cost = costs.get(current)! + Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+      const b = point(next);
+      if (blocked(curPt, b)) continue;
+      const turned = prevPt ? ((prevPt.x === curPt.x) !== (curPt.x === b.x)) : false;
+      const cost = costs.get(current)! + Math.abs(curPt.x - b.x) + Math.abs(curPt.y - b.y) + (turned ? 24 : 0);
       if (cost >= (costs.get(next) ?? Infinity)) continue;
       costs.set(next, cost);
       cameFrom.set(next, current);
@@ -184,12 +350,13 @@ export function buildTreeLayout(people: Person[]): TreeLayout {
   rows[2].splice(Math.ceil(rows[2].length / 2), 0, root);
   for (const [tier, row] of rows.entries()) {
     const rootIndex = row.findIndex((n) => n.id === ROOT_ID);
+    const gap = row.length >= 5 ? INIT_COL_GAP + 8 : INIT_COL_GAP;
     row.forEach((node, i) => {
-      node.x = ((i - (rootIndex >= 0 ? rootIndex : (row.length - 1) / 2)) * (NODE_WIDTH + 68)) - NODE_WIDTH / 2;
-      node.y = 80 + tier * 240;
+      node.x = ((i - (rootIndex >= 0 ? rootIndex : (row.length - 1) / 2)) * (NODE_WIDTH + gap)) - NODE_WIDTH / 2;
+      node.y = TOP_PAD + tier * ROW_GAP;
     });
   }
-  // Repeatedly draw related nodes closer, then enforce minimum card separation.
+  // Repeatedly draw related nodes closer, then enforce generous card separation.
   const nodes = rows.flat();
   for (let pass = 0; pass < 4; pass++) {
     for (const row of rows) {
@@ -201,23 +368,74 @@ export function buildTreeLayout(people: Person[]): TreeLayout {
       const rootIndex = row.findIndex((n) => n.id === ROOT_ID);
       if (rootIndex >= 0) {
         root.x = -NODE_WIDTH / 2;
-        for (let i = rootIndex - 1; i >= 0; i--) row[i].x = Math.min(row[i].x, row[i + 1].x - NODE_WIDTH - 52);
-        for (let i = rootIndex + 1; i < row.length; i++) row[i].x = Math.max(row[i].x, row[i - 1].x + NODE_WIDTH + 52);
+        for (let i = rootIndex - 1; i >= 0; i--) row[i].x = Math.min(row[i].x, row[i + 1].x - NODE_WIDTH - MIN_COL_GAP);
+        for (let i = rootIndex + 1; i < row.length; i++) row[i].x = Math.max(row[i].x, row[i - 1].x + NODE_WIDTH + MIN_COL_GAP);
       } else {
-        for (let i = 1; i < row.length; i++) row[i].x = Math.max(row[i].x, row[i - 1].x + NODE_WIDTH + 52);
+        for (let i = 1; i < row.length; i++) row[i].x = Math.max(row[i].x, row[i - 1].x + NODE_WIDTH + MIN_COL_GAP);
       }
     }
   }
-  const radius = Math.max(NODE_WIDTH / 2, ...nodes.map((node) => Math.max(Math.abs(node.x), Math.abs(node.x + node.width)))) + 100;
-  const width = Math.ceil(radius * 2);
-  const height = 80 * 2 + 4 * 240 + NODE_HEIGHT;
+  const radius = Math.max(NODE_WIDTH / 2, ...nodes.map((node) => Math.max(Math.abs(node.x), Math.abs(node.x + node.width)))) + 120;
+  const width = Math.ceil(radius) * 2;
+  const height = TOP_PAD * 2 + 4 * ROW_GAP + NODE_HEIGHT;
   nodes.forEach((node) => { node.x = Math.round(node.x + width / 2); });
   const positioned = new Map(nodes.map((node) => [node.id, node]));
-  const edges = unique.map((p): TreeEdge => {
+
+  // Pre-compute staggered source ports and corridor lane indices so parallel edges never overlap identically.
+  interface EdgeSpec {
+    person: Person;
+    parentId: string;
+    source: TreeNode;
+    target: TreeNode;
+    sideKey: string;
+    corridorKey: string;
+  }
+  const specs: EdgeSpec[] = unique.map((p) => {
     const parentId = parentFor(p, byId);
     const source = positioned.get(parentId) ?? root;
     const target = positioned.get(p.id)!;
-    return { id: `bond-${p.id}`, source: source.id, target: p.id, kind: bondKind(p, byId.get(parentId)), path: routeEdge(source, target, nodes, width, height) };
+    const side = target.tier > source.tier ? 'bottom' : 'top';
+    const lo = Math.min(source.tier, target.tier);
+    const hi = Math.max(source.tier, target.tier);
+    return { person: p, parentId, source, target, sideKey: `${source.id}:${side}`, corridorKey: `${lo}-${hi}` };
   });
-  return { nodes, edges, bands: TIER_LABELS.map((label, i) => ({ label, y: 80 + i * 240 })), width, height };
+
+  const bySide = new Map<string, EdgeSpec[]>();
+  const byCorridor = new Map<string, EdgeSpec[]>();
+  for (const s of specs) {
+    const sideList = bySide.get(s.sideKey) ?? [];
+    sideList.push(s);
+    bySide.set(s.sideKey, sideList);
+
+    const corList = byCorridor.get(s.corridorKey) ?? [];
+    corList.push(s);
+    byCorridor.set(s.corridorKey, corList);
+  }
+  for (const list of bySide.values()) {
+    list.sort((a, b) => (a.target.x - b.target.x) || a.person.id.localeCompare(b.person.id));
+  }
+  for (const list of byCorridor.values()) {
+    list.sort((a, b) => ((a.source.x + a.target.x) - (b.source.x + b.target.x)) || a.person.id.localeCompare(b.person.id));
+  }
+
+  const edges = specs.map((s): TreeEdge => {
+    const sideList = bySide.get(s.sideKey)!;
+    const sideIndex = sideList.indexOf(s);
+    const sx = portXFor(s.source, sideIndex, sideList.length);
+    const tx = s.target.x + s.target.width / 2;
+
+    const corList = byCorridor.get(s.corridorKey)!;
+    const corIndex = corList.indexOf(s);
+    const corridorOffset = laneOffsetFor(corIndex, corList.length, 11, 36);
+
+    return {
+      id: `bond-${s.person.id}`,
+      source: s.source.id,
+      target: s.person.id,
+      kind: bondKind(s.person, byId.get(s.parentId)),
+      path: routeEdge(s.source, s.target, nodes, rows, width, height, sx, tx, corridorOffset, corIndex),
+    };
+  });
+
+  return { nodes, edges, bands: TIER_LABELS.map((label, i) => ({ label, y: TOP_PAD + i * ROW_GAP })), width, height };
 }
