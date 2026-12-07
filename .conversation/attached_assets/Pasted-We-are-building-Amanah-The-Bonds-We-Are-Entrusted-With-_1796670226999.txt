@@ -1,0 +1,26 @@
+We are building Amanah (أمانة) — "The Bonds We Are Entrusted With" — starting from a blank project for the BuildGood Ramadan Global Buildathon (Productivity track).
+
+Core principles to respect from the start:
+- Intentional relationship-care companion built around four pillars: Remember, Appreciate, Reconnect, and Express.
+- Inclusive and respectful for both Muslims and non-Muslims; any Islamic notes or Mahram/family-tie references must remain optional, clear, and never presented as definitive rulings or fatwas.
+- Private by default (local storage first), with NO guilt-based notifications, relationship rankings, or religious-performance scores.
+
+Please build ONLY the Day 1 foundation right now, matching this structure:
+1. Visual & Navigation Shell:
+   - Warm, calm palette with a top strip ("Private by default • Zero guilt scores"), masthead showing the title and the four pillars (Remember, Appreciate, Reconnect, Express), and navigation tabs:
+     * "My People & Check-ins" (active Day 1 view)
+     * "Family Tree" (clean placeholder/shell for Day 2)
+     * "Gratitude Journal" (clean placeholder/shell for Day 4)
+     * "Connection Prompts" (clean placeholder/shell for Day 4)
+     * "Kickoff Notes" (simple local scratchpad)
+
+2. Single Unified People Data Model (localStorage-backed with Reset Sample Data):
+   - Each person is stored once with: id, name, branch ("Immediate Family", "Extended Family", "Close Friends", "Mentors & Elders", "Community & Neighbors"), parentId (default "you"), roles (array supporting multiple roles/tags so a person like an Aunt + Neighbor has one unified record), optional gender (with automatic inference for obvious kinship roles like Mother/Father/Sister/Brother/Aunt/Uncle/Grandmother/Grandfather when not manually set), freqDays (check-in rhythm in days), daysAgo, notes, and context.
+   - Pre-seed realistic sample data (family, friends, mentor, neighbor) and include a "Reset Sample Data" action.
+
+3. Working "My People & Check-ins" Core Flow:
+   - Left sidebar with circle summary counts (People, Due, Soon), filter buttons (All, Needs Check-in, Coming Up Soon, Family, Friends, Mentors & Elders, Community), "+ Add Person", and "Reset Sample Data".
+   - Main board with a gentle check-in summary banner, search input, and clean cards showing name, branch/context/rhythm/last contact, role tags, care notes, "Log Check-in" (sets daysAgo to 0), "Edit", and "Remove".
+   - Add/Edit modal with primary role + optional additional context tag, parent/anchor selector, check-in frequency, optional gender (with auto-detection hint), care notes, and context.
+
+Keep the code clean, modular, and easy to extend with the interactive Family Tree on Day 2.

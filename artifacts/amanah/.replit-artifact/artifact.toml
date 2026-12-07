@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Amanah"
+description = "A private, gentle relationship-care companion built around Remember, Appreciate, Reconnect, and Express. Day 1 includes local people management, check-ins, and kickoff notes."
+version = "1.0.0"
+id = "artifacts/amanah"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19341
+
+[services.development]
+run = "pnpm --filter @workspace/amanah run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/amanah", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/amanah/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19341"
+BASE_PATH = "/"
