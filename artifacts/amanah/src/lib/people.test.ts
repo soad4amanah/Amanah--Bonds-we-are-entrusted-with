@@ -16,6 +16,45 @@ Object.defineProperty(globalThis, 'localStorage', {
 });
 beforeEach(() => storage.clear());
 
+test('a clean first load immediately returns the full default circle without needing reset', () => {
+  assert.equal(storage.size, 0);
+  const loaded = loadPeople();
+  assert.equal(loaded.status, 'ok');
+  if (loaded.status !== 'ok') throw new Error('Clean first load failed');
+  assert.equal(loaded.fresh, true);
+  assert.equal(loaded.people.length, 28);
+  assert.deepEqual(loaded.people, seedPeople());
+  assert.equal(new Set(loaded.people.map((p) => p.id)).size, 28);
+  assert.deepEqual(new Set(loaded.people.map((p) => p.branch)), new Set(BRANCHES));
+  const ids = new Set(loaded.people.map((p) => p.id));
+  assert.ok(loaded.people.every((p) => p.parentId === ROOT_ID || ids.has(p.parentId)));
+  assert.equal(loaded.people.filter(isDue).length, 9);
+  assert.equal(loaded.people.filter(isSoon).length, 10);
+  assert.equal(loaded.people.filter((p) => !isDue(p) && !isSoon(p)).length, 9);
+});
+
+test('the default circle persists as one store and reloads without reseeding or duplication', () => {
+  const first = loadPeople();
+  if (first.status !== 'ok') throw new Error('Clean first load failed');
+  savePeople(first.people);
+  assert.equal(storage.size, 1);
+  const reloaded = loadPeople();
+  assert.equal(reloaded.status, 'ok');
+  if (reloaded.status !== 'ok') throw new Error('Reload failed');
+  assert.equal(reloaded.fresh, false);
+  assert.deepEqual(reloaded.people, first.people);
+  assert.equal(reloaded.people.length, 28);
+});
+
+test('an intentionally empty saved circle is not mistaken for a clean first visit', () => {
+  savePeople([]);
+  const loaded = loadPeople();
+  assert.equal(loaded.status, 'ok');
+  if (loaded.status !== 'ok') throw new Error('Empty saved circle failed to load');
+  assert.equal(loaded.fresh, false);
+  assert.deepEqual(loaded.people, []);
+});
+
 test('expanded samples have unique IDs, all branches, valid anchors, and no cycles', () => {
   const people = seedPeople();
   assert.equal(people.length, 28);
