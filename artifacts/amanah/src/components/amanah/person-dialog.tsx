@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Sparkles } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ConnectionCombobox } from './connection-combobox';
 import {
   BRANCHES,
   PRIMARY_ROLES,
   ROOT_ID,
   descendantsOf,
-  getAnchorOptions,
   inferGender,
   newId,
   type Branch,
@@ -52,12 +52,10 @@ export function PersonDialog({
 }) {
   const [f, setF] = useState<FormState>(empty);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [anchorSearch, setAnchorSearch] = useState('');
 
   useEffect(() => {
     if (!open) return;
     setErrors({});
-    setAnchorSearch('');
     if (editing) {
       setF({
         name: editing.name, branch: editing.branch,
@@ -82,12 +80,6 @@ export function PersonDialog({
     () => (editing ? descendantsOf(people, editing.id) : new Set<string>()),
     [editing, people],
   );
-  const anchorOptions = useMemo(
-    () => getAnchorOptions(people, editing?.id, anchorSearch),
-    [people, editing?.id, anchorSearch],
-  );
-  const selectedAnchor = people.find((p) => p.id === f.parentId);
-  const selectedAnchorFiltered = selectedAnchor && !anchorOptions.some((p) => p.id === f.parentId);
   // Preserve existing custom roles instead of silently replacing them while editing.
   const roleOptions: readonly string[] = f.primaryRole && !PRIMARY_ROLES.some((role) => role === f.primaryRole)
     ? [...PRIMARY_ROLES, f.primaryRole]
@@ -142,23 +134,7 @@ export function PersonDialog({
               {BRANCHES.map((b) => <option key={b} value={b}>{b}</option>)}
             </select>
           </div>
-          <div>
-            <label htmlFor="pf-anchor-search" className={lbl}>Search connections</label>
-            <input id="pf-anchor-search" data-testid="input-anchor-search" type="search" placeholder="Search by name or role" className={field} value={anchorSearch} onChange={(e) => setAnchorSearch(e.target.value)} aria-controls="pf-parent" />
-            <p role="status" className="text-xs text-muted-foreground mt-1.5">
-              {anchorSearch.trim() ? `${anchorOptions.length} matching ${anchorOptions.length === 1 ? 'person' : 'people'}. ` : ''}
-              You is always available as the center anchor.
-            </p>
-            <label htmlFor="pf-parent" className={lbl + ' mt-3'}>Connected through</label>
-            <select id="pf-parent" data-testid="select-parent" className={field} value={f.parentId} onChange={(e) => set('parentId', e.target.value)}>
-              <option value={ROOT_ID}>You (Center Anchor)</option>
-              {selectedAnchorFiltered && <option hidden value={selectedAnchor.id}>{selectedAnchor.name} (current selection)</option>}
-              {anchorOptions.map((p) => <option key={p.id} value={p.id}>{p.name}{p.roles.length ? ` — ${p.roles.join(', ')}` : ''}</option>)}
-            </select>
-            <p className="text-xs text-muted-foreground mt-1.5">
-              Selected: {f.parentId === ROOT_ID ? 'You (Center Anchor)' : selectedAnchor?.name ?? 'You (Center Anchor)'}
-            </p>
-          </div>
+          <ConnectionCombobox key={`${open}-${editing?.id ?? 'new'}`} people={people} editingId={editing?.id} value={f.parentId} onChange={(id) => set('parentId', id)} />
           <div>
             <label htmlFor="pf-role" className={lbl}>Primary role</label>
             <select id="pf-role" data-testid="select-role" className={field} value={f.primaryRole} onChange={(e) => set('primaryRole', e.target.value)}>

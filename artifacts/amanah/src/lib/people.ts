@@ -35,7 +35,7 @@ export function getAnchorOptions(people: Person[], editingId?: string, search = 
   const query = search.trim().toLocaleLowerCase();
   return people
     .filter((p) => !blocked.has(p.id) && (
-      !query || [p.name, ...p.roles].some((value) => value.toLocaleLowerCase().includes(query))
+      !query || [p.name, p.branch, ...p.roles].some((value) => value.toLocaleLowerCase().includes(query))
     ))
     .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
 }

@@ -57,6 +57,7 @@ test('anchor options sort names without reordering people, and search names or s
   assert.deepEqual(people.map((p) => p.id), originalIds);
   assert.deepEqual(getAnchorOptions(people, undefined, '  KHADIJA ').map((p) => p.id), ['seed-aunt']);
   assert.ok(getAnchorOptions(people, undefined, 'neighbor').some((p) => p.id === 'seed-aunt'));
+  assert.equal(getAnchorOptions(people, undefined, 'immediate family').length, people.filter((p) => p.branch === 'Immediate Family').length);
   assert.equal(getAnchorOptions(people, undefined, 'not-a-real-name').length, 0);
 });
 
@@ -64,7 +65,7 @@ test('editing excludes self and descendants even when searching by role', () => 
   const people = seedPeople();
   const blocked = descendantsOf(people, 'seed-mother');
   assert.ok(blocked.has('seed-cousin-study'));
-  for (const query of ['', 'Cousin', 'Mariam']) {
+  for (const query of ['', 'Cousin', 'Mariam', 'Extended Family']) {
     assert.ok(getAnchorOptions(people, 'seed-mother', query).every((p) => !blocked.has(p.id)));
   }
 });
