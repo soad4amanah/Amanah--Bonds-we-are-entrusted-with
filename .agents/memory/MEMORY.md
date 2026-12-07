@@ -1,0 +1,1 @@
+- [Preview-safe entrance motion](preview-safe-motion.md) — keep essential content visible at the first animation frame; static captures can freeze entrances.

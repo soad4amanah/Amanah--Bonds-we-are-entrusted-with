@@ -29,17 +29,18 @@ _Populate as you build — short repo map plus pointers to the source-of-truth f
 - Day 1 is browser-local only. Do not introduce a database, authentication, analytics, or cloud sync for personal data without a new user request.
 - A person has one unified record even when they have multiple roles, such as Aunt and Neighbor. The future Family Tree must reuse these records.
 - The four product pillars are Remember, Appreciate, Reconnect, and Express.
+- Family Tree connection anchors are social links, not proof of biological lineage. Optional Mahram awareness must disclose role assumptions and missing marriage/milk-kinship context.
 
 ## Product
 
-Day 1 scope: My People & Check-ins, local people management and check-in rhythms, sample-data reset, and a local Kickoff Notes scratchpad. Family Tree is a Day 2 placeholder; Gratitude Journal and Connection Prompts are Day 4 placeholders.
+My People & Check-ins provides local people management, check-in rhythms, and sample-data reset; Kickoff Notes is a local scratchpad. Family Tree is interactive and reuses the same people, with category filters, bond inspection, optional Mahram awareness, pan/zoom, and clean PNG/print export. Gratitude Journal and Connection Prompts remain Day 4 placeholders.
 
 ## User preferences
 
 - Warm, calm, inclusive, and respectful for Muslims and non-Muslims.
 - Private by default; no guilt-based notifications, relationship rankings, or religious-performance scores.
 - Islamic notes or Mahram/family-tie references must be optional, clear, and never presented as definitive rulings or fatwas.
-- Build only the Day 1 foundation for this initial request; keep code modular for the later interactive Family Tree.
+- Keep the Day 1 flows working and synced with the interactive Family Tree. Do not implement the remaining Day 4 placeholders without a request.
 
 ## Gotchas
 

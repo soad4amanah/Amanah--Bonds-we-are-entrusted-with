@@ -381,7 +381,7 @@ body { background-image: radial-gradient(ellipse at 10% -10%, hsl(186 40% 85% / 
 body::before { content:''; position:fixed; inset:0; pointer-events:none; z-index:100; opacity:.05; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 .font-display { font-family: 'Fraunces', Georgia, serif; font-optical-sizing: auto; }
 .font-arabic { font-family: 'Amiri', serif; }
-@keyframes rise { from { opacity:0; transform: translateY(10px);} to {opacity:1; transform:none;} }
+@keyframes rise { from { transform: translateY(10px);} to {transform:none;} }
 .rise { animation: rise .55s cubic-bezier(.2,.7,.2,1) both; }
 @keyframes pulse-soft { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.35);opacity:.55} }
 .pulse-soft { animation: pulse-soft 2.6s ease-in-out infinite; }

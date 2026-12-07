@@ -12,7 +12,7 @@ const PILLARS = [
 
 export const TABS = [
   { href: '/', label: 'My People & Check-ins' },
-  { href: '/family-tree', label: 'Family Tree', badge: 'Day 2' },
+  { href: '/family-tree', label: 'Family Tree' },
   { href: '/gratitude', label: 'Gratitude Journal', badge: 'Day 4' },
   { href: '/prompts', label: 'Connection Prompts', badge: 'Day 4' },
   { href: '/notes', label: 'Kickoff Notes' },
