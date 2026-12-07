@@ -133,7 +133,7 @@ export function seedPeople(): Person[] {
 }
 
 // ---------- storage ----------
-const PEOPLE_KEY = 'amanah.people.v1';
+export const PEOPLE_KEY = 'amanah.people.v1';
 export const NOTES_KEY = 'amanah.kickoffNotes.v1';
 
 interface Stored {
@@ -198,5 +198,7 @@ export function loadPeople(): LoadResult {
 
 export function savePeople(people: Person[]) {
   const data: Stored = { version: 1, anchorDate: todayKey(), people };
-  localStorage.setItem(PEOPLE_KEY, JSON.stringify(data));
+  const serialized = JSON.stringify(data);
+  // Avoid rebroadcasting identical state when another preview synchronizes it.
+  if (localStorage.getItem(PEOPLE_KEY) !== serialized) localStorage.setItem(PEOPLE_KEY, serialized);
 }

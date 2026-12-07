@@ -55,7 +55,7 @@ export default function PeoplePage() {
       <aside className="lg:sticky lg:top-6 self-start space-y-5 rise" aria-label="Circle summary and filters">
         <section className="rounded-2xl bg-sidebar border border-sidebar-border p-5">
           <h2 className="text-xs uppercase tracking-[0.16em] text-muted-foreground mb-4">Your circle</h2>
-          <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="grid grid-cols-3 gap-2 text-center" aria-live="polite" aria-atomic="true">
             {[
               { label: 'People', n: people.length, cls: 'text-primary' },
               { label: 'Due', n: dueCount, cls: 'text-accent' },
@@ -193,7 +193,14 @@ export default function PeoplePage() {
         )}
       </section>
 
-      <PersonDialog open={dialogOpen} onOpenChange={setDialogOpen} editing={editing} people={people} onSave={(p) => (editing ? update(p) : add(p))} />
+      <PersonDialog open={dialogOpen} onOpenChange={setDialogOpen} editing={editing} people={people} onSave={(p) => {
+        if (editing) update(p);
+        else {
+          add(p);
+          setFilter('all');
+          setQuery('');
+        }
+      }} />
       <ConfirmDialog
         open={!!removing}
         onOpenChange={(o) => !o && setRemoving(null)}

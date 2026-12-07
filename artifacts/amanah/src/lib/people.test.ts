@@ -7,14 +7,31 @@ import {
 } from './people.ts';
 
 const storage = new Map<string, string>();
+let storageWrites = 0;
 Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
   value: {
     getItem: (key: string) => storage.get(key) ?? null,
-    setItem: (key: string, value: string) => storage.set(key, value),
+    setItem: (key: string, value: string) => {
+      storageWrites += 1;
+      storage.set(key, value);
+    },
   },
 });
-beforeEach(() => storage.clear());
+beforeEach(() => { storage.clear(); storageWrites = 0; });
+
+test('synchronizing identical people does not rebroadcast storage updates between previews', () => {
+  const people = seedPeople();
+  savePeople(people);
+  assert.equal(storageWrites, 1);
+  savePeople(people.map((p) => ({ ...p })));
+  assert.equal(storageWrites, 1);
+  savePeople([...people, { ...people[0], id: 'added-person', name: 'Added Person' }]);
+  assert.equal(storageWrites, 2);
+  const loaded = loadPeople();
+  assert.equal(loaded.status, 'ok');
+  if (loaded.status === 'ok') assert.equal(loaded.people.length, 29);
+});
 
 test('a clean first load immediately returns the full default circle without needing reset', () => {
   assert.equal(storage.size, 0);
