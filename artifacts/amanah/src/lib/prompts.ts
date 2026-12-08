@@ -1,4 +1,4 @@
-import { type Branch } from './people.ts';
+import { isDue, isSoon, type Branch, type Person } from './people.ts';
 import { type Pillar } from './gratitude.ts';
 
 export interface ConnectionPrompt {
@@ -9,12 +9,24 @@ export interface ConnectionPrompt {
   title: string;
   prompt: string;
   tip: string;
+  messageTemplate: string;
+  reflectionStarter: string;
+}
+
+export interface RamadanAmanah {
+  id: string;
+  pillar: Pillar;
+  circles: Branch[];
+  title: string;
+  prompt: string;
+  tip: string;
+  messageTemplate: string;
   reflectionStarter: string;
 }
 
 export type ChallengeTrack = 'deen' | 'dunya';
 
-export interface PreRamadanStep {
+export interface RamadanJourneyStep {
   id: string;
   track: ChallengeTrack;
   pillar: Pillar;
@@ -22,7 +34,71 @@ export interface PreRamadanStep {
   title: string;
   description: string;
   reflectionStarter: string;
+  fulfilledMessage: string;
 }
+
+export const RAMADAN_AMANAHS: readonly RamadanAmanah[] = [
+  {
+    id: 'amanah-elder-maghrib',
+    pillar: 'Remember',
+    circles: ['Immediate Family', 'Extended Family', 'Mentors & Elders'],
+    title: 'Call a parent or elder before Maghrib',
+    prompt: 'Take five unhurried minutes before sunset to hear their voice, ask how their day has felt, and ask for a small Ramadan memory they still smile about.',
+    tip: 'A calm five-minute call before the evening rush often means more than a long message later.',
+    messageTemplate: 'Ramadan Mubarak{{greetingName}}—you crossed my mind today and I would love to hear your voice before Maghrib if you have a quiet few minutes.',
+    reflectionStarter: 'Calling {{person}} this Ramadan reminded me to cherish ',
+  },
+  {
+    id: 'amanah-share-iftar',
+    pillar: 'Express',
+    circles: ['Community & Neighbors', 'Extended Family', 'Immediate Family'],
+    title: 'Share iftar or a warm plate with someone nearby',
+    prompt: 'Set aside an extra bowl of soup, dates, or a warm dish to drop at a neighbor’s or relative’s door—simple hospitality without perfection or fuss.',
+    tip: 'Even a brief doorstep drop-off tells someone they are remembered this month.',
+    messageTemplate: 'Warm Ramadan greetings{{greetingName}}! I’m making extra food this evening and would love to drop a warm plate by your door—no need to host or reciprocate at all.',
+    reflectionStarter: 'Sharing a warm meal with {{person}} this Ramadan made me grateful for ',
+  },
+  {
+    id: 'amanah-quiet-dua',
+    pillar: 'Remember',
+    circles: ['Close Friends', 'Extended Family', 'Immediate Family'],
+    title: 'Hold a loved one in quiet du‘a',
+    prompt: 'Pause in a quiet moment—before breaking fast, after prayer, or in stillness—to remember someone by name and ask for their ease, peace, and well-being.',
+    tip: 'Letting them know they were in your du‘a or thoughts is a gentle gift on any weekday.',
+    messageTemplate: 'Thinking of you{{greetingName}} in these peaceful Ramadan days—holding you and yours in my du‘a and wishing you ease and warmth this week. No need to rush a reply.',
+    reflectionStarter: 'Today I paused to hold {{person}} in quiet du‘a and gratitude for ',
+  },
+  {
+    id: 'amanah-appreciate-mentor',
+    pillar: 'Appreciate',
+    circles: ['Mentors & Elders', 'Immediate Family'],
+    title: 'Express sincere appreciation to a parent or mentor',
+    prompt: 'Name one specific piece of guidance, patience, or steadiness they showed you that still shapes how you move through the world.',
+    tip: 'Specific appreciation lands far deeper than a general thank-you.',
+    messageTemplate: 'Ramadan Mubarak{{greetingName}}. I was reflecting today on how much your steadiness and guidance have meant to me—thank you for always showing up with such care.',
+    reflectionStarter: 'Something specific I appreciate about {{person}} this Ramadan is ',
+  },
+  {
+    id: 'amanah-soft-reconnect',
+    pillar: 'Reconnect',
+    circles: ['Extended Family', 'Close Friends'],
+    title: 'Send a zero-pressure Ramadan hello',
+    prompt: 'Reach out to a relative or friend you haven’t spoken with in a while with a warm, unhurried greeting that removes any guilt about the gap.',
+    tip: 'Ramadan is a natural, gentle bridge for softening quiet distance.',
+    messageTemplate: 'Ramadan Mubarak{{greetingName}}! It’s been a little while, and you crossed my mind warmly today. Hope this month is bringing you peace—zero pressure to reply right away.',
+    reflectionStarter: 'Reaching back out to {{person}} this Ramadan reminded me how much I value ',
+  },
+  {
+    id: 'amanah-concrete-hand',
+    pillar: 'Express',
+    circles: ['Community & Neighbors', 'Immediate Family', 'Mentors & Elders'],
+    title: 'Offer one concrete hand this week',
+    prompt: 'Instead of a vague offer, name one small, specific kindness—picking up groceries, running an errand, or helping with a chore while schedules are full.',
+    tip: 'Concrete offers are much easier for someone to accept comfortably.',
+    messageTemplate: 'Hope your week is going gently{{greetingName}}. I’m heading out for errands soon—can I pick up groceries, fruit, or anything else for you while I’m out?',
+    reflectionStarter: 'Offering a small practical kindness to {{person}} showed me ',
+  },
+];
 
 export const CONNECTION_PROMPTS: readonly ConnectionPrompt[] = [
   // Remember
@@ -31,40 +107,44 @@ export const CONNECTION_PROMPTS: readonly ConnectionPrompt[] = [
     pillar: 'Remember',
     circles: ['Immediate Family', 'Extended Family', 'Mentors & Elders'],
     roleHint: 'Parents, Grandparents & Elders',
-    title: 'Ask for a small memory',
-    prompt: 'Ask an elder or parent about a favorite childhood meal, neighborhood, or season they still smile about.',
+    title: 'Ask for a favorite Ramadan or childhood memory',
+    prompt: 'Ask a parent, grandparent, or elder about a favorite meal, evening tradition, or neighborhood memory they still smile about.',
     tip: 'Jotting one detail in their care notes helps you carry the story forward next time you talk.',
-    reflectionStarter: 'A story or detail I want to remember from our conversation: ',
+    messageTemplate: 'Ramadan Mubarak{{greetingName}}! I’d love to hear one of your favorite memories from past Ramadans or growing up whenever you have a few relaxed minutes.',
+    reflectionStarter: 'A story or detail I want to remember from {{person}}: ',
   },
   {
     id: 'prompt-remember-follow-up',
     pillar: 'Remember',
     circles: ['Immediate Family', 'Close Friends', 'Mentors & Elders'],
     roleHint: 'Anyone going through a milestone',
-    title: 'Follow up on something they mentioned',
-    prompt: 'Look at someone’s care notes and send a one-line check-in about the appointment, project, or new chapter they shared last time.',
+    title: 'Follow up on something they shared last time',
+    prompt: 'Glance at their care notes and send a calm one-line check-in about the appointment, project, or new chapter they mentioned earlier.',
     tip: 'Even “Thinking of you—how did it go?” shows you genuinely listened.',
-    reflectionStarter: 'I am glad I remembered to ask about ',
+    messageTemplate: 'Thinking of you{{greetingName}}—I remembered what you shared last time and wanted to check in gently to see how things have been going for you.',
+    reflectionStarter: 'I am glad I remembered to ask {{person}} about ',
   },
   {
     id: 'prompt-remember-promise',
     pillar: 'Remember',
     circles: ['Extended Family', 'Close Friends', 'Community & Neighbors'],
     roleHint: 'Neighbors, Cousins & Friends',
-    title: 'Close a small open loop',
-    prompt: 'Think of one tiny promise—returning a borrowed dish, sending a recipe, or sharing a link—and take two minutes to send it today.',
-    tip: 'Small follow-throughs quietly build deep trust over the years.',
-    reflectionStarter: 'It felt good to follow through on a small promise for ',
+    title: 'Honor one small open promise',
+    prompt: 'Think of one tiny follow-through—returning a borrowed dish, sending a recipe, or sharing a link—and close the loop peacefully today.',
+    tip: 'Quiet follow-through builds deep trust over the years.',
+    messageTemplate: 'Hi{{greetingName}}—I didn’t forget! Wanted to follow through on what I promised earlier and hope your week has been peaceful.',
+    reflectionStarter: 'It felt peaceful to follow through on a small promise for {{person}}: ',
   },
   {
     id: 'prompt-remember-quiet-dua',
     pillar: 'Remember',
     circles: ['Immediate Family', 'Extended Family', 'Close Friends', 'Mentors & Elders', 'Community & Neighbors'],
     roleHint: 'Anyone in your circle',
-    title: 'Hold someone quietly in mind',
-    prompt: 'Pause for a calm minute to remember someone carrying a heavy season—offer a quiet du‘a or sincere wish for their ease.',
+    title: 'Hold someone in quiet du‘a or reflection',
+    prompt: 'Pause before Maghrib or in a quiet evening moment to hold someone carrying a heavy season in sincere du‘a—or send a short line letting them know they’re on your heart.',
     tip: 'Care begins in the heart, even before a message is sent.',
-    reflectionStarter: 'Today I paused to hold in my thoughts and prayers: ',
+    messageTemplate: 'Just wanted to let you know{{greetingName}} that I held you in my du‘a and thoughts today. Wishing you ease, rest, and gentle days ahead.',
+    reflectionStarter: 'Today I paused to hold {{person}} in my prayers and reflections: ',
   },
 
   // Appreciate
@@ -73,10 +153,11 @@ export const CONNECTION_PROMPTS: readonly ConnectionPrompt[] = [
     pillar: 'Appreciate',
     circles: ['Immediate Family', 'Extended Family', 'Close Friends'],
     roleHint: 'Family & Close Friends',
-    title: 'Name one specific kindness',
-    prompt: 'Tell someone one small thing they did recently—or years ago—that still makes you grateful.',
-    tip: 'Specific gratitude (“thank you for always listening without rushing”) lands much deeper than a generic thanks.',
-    reflectionStarter: 'Something specific I appreciate about them is ',
+    title: 'Name one specific kindness they showed you',
+    prompt: 'Tell someone one concrete thing they did recently—or years ago—that still makes you thankful to have them in your life.',
+    tip: 'Specific gratitude (“thank you for listening without rushing”) lands much deeper than a generic thanks.',
+    messageTemplate: 'Ramadan Mubarak{{greetingName}}—I was reflecting today and wanted to thank you specifically for how warmly you always show up. I don’t say it enough, and I’m really grateful for you.',
+    reflectionStarter: 'Something specific I appreciate about {{person}} is ',
   },
   {
     id: 'prompt-appreciate-mentor',
@@ -84,29 +165,32 @@ export const CONNECTION_PROMPTS: readonly ConnectionPrompt[] = [
     circles: ['Mentors & Elders'],
     roleHint: 'Mentors, Teachers & Elders',
     title: 'Share a ripple of their guidance',
-    prompt: 'Send a brief note to a teacher, mentor, or elder letting them know a piece of advice or encouragement you still use.',
-    tip: 'Mentors rarely hear how far their words traveled—a two-sentence update means a lot.',
-    reflectionStarter: 'A lesson or encouragement from them that still guides me: ',
+    prompt: 'Send a brief note to a teacher, mentor, or elder letting them know a piece of advice or encouragement from them that you still carry.',
+    tip: 'Mentors rarely hear how far their words traveled—two honest sentences mean a lot.',
+    messageTemplate: 'Warm Ramadan greetings{{greetingName}}. I still carry the encouragement and wisdom you shared with me, and I wanted to thank you for the quiet difference it continues to make.',
+    reflectionStarter: 'A lesson or encouragement from {{person}} that still guides me: ',
   },
   {
     id: 'prompt-appreciate-neighbor',
     pillar: 'Appreciate',
     circles: ['Community & Neighbors'],
     roleHint: 'Neighbors & Community',
-    title: 'Thank a quiet community helper',
-    prompt: 'Notice someone who keeps your street, building, or local center warm and let them know you see their effort.',
+    title: 'Thank a quiet neighbor or community helper',
+    prompt: 'Notice someone who keeps your street, building, or local space welcoming and let them know you see their everyday care.',
     tip: 'A warm greeting in passing or a short thank-you note is plenty.',
-    reflectionStarter: 'Grateful for the quiet way they care for our community: ',
+    messageTemplate: 'Hi{{greetingName}}—just wanted to say thank you for the quiet, kind way you look out for our neighborhood. Wishing you a peaceful and restful week ahead.',
+    reflectionStarter: 'Grateful for the quiet way {{person}} cares for our community: ',
   },
   {
     id: 'prompt-appreciate-photo',
     pillar: 'Appreciate',
     circles: ['Immediate Family', 'Extended Family', 'Close Friends'],
     roleHint: 'Siblings, Cousins & Friends',
-    title: 'Send a photo that reminded you of them',
-    prompt: 'Share a snapshot of a plant, book, meal, or place that made you think of them, with a line saying why.',
+    title: 'Send a small photo that reminded you of them',
+    prompt: 'Share a snapshot of a meal, sunset, book, or place that made you smile and think of them, with one line saying why.',
     tip: 'Zero pressure to start a long chat—just a warm window into your day.',
-    reflectionStarter: 'Something today that reminded me how thankful I am for them: ',
+    messageTemplate: 'Saw this today{{greetingName}} and it immediately reminded me of you—hope your Ramadan days are treating you gently!',
+    reflectionStarter: 'Something today that reminded me how thankful I am for {{person}}: ',
   },
 
   // Reconnect
@@ -115,10 +199,11 @@ export const CONNECTION_PROMPTS: readonly ConnectionPrompt[] = [
     pillar: 'Reconnect',
     circles: ['Extended Family', 'Close Friends'],
     roleHint: 'Long-distance friends & cousins',
-    title: 'Send a zero-pressure hello',
-    prompt: 'Try: “No need to reply right away—you crossed my mind today and I just wanted to hope you and yours are well.”',
-    tip: 'Removing the pressure to reply immediately makes reconnecting easier for both of you.',
-    reflectionStarter: 'Reaching back out reminded me how much I value ',
+    title: 'Send a zero-pressure Ramadan greeting',
+    prompt: 'Reach out with a warm message that makes it easy for them to receive without feeling obligated to write back right away.',
+    tip: 'Removing the pressure to reply immediately makes reconnecting lighter for both of you.',
+    messageTemplate: 'Ramadan Mubarak{{greetingName}}! No need to reply right away—you crossed my mind today and I just wanted to wish you and your family a peaceful, meaningful month.',
+    reflectionStarter: 'Reaching back out to {{person}} reminded me how much I value ',
   },
   {
     id: 'prompt-reconnect-voice-note',
@@ -126,29 +211,32 @@ export const CONNECTION_PROMPTS: readonly ConnectionPrompt[] = [
     circles: ['Immediate Family', 'Extended Family', 'Close Friends'],
     roleHint: 'Parents, Siblings & Best Friends',
     title: 'Leave a 30-second voice note',
-    prompt: 'Instead of typing a text, record a brief, unhurried voice note saying hello and sharing one small highlight from your week.',
+    prompt: 'Instead of typing, record a brief, unhurried voice note saying Ramadan Mubarak or hello and sharing one calm highlight from your week.',
     tip: 'Hearing a familiar voice carries warmth that text rarely matches.',
-    reflectionStarter: 'What made it good to hear from or speak with them today: ',
+    messageTemplate: 'Sending you a quick voice note soon{{greetingName}}—just wanted to say Ramadan Mubarak and hear how your days have been feeling lately.',
+    reflectionStarter: 'What made it good to hear from or speak with {{person}} today: ',
   },
   {
     id: 'prompt-reconnect-walk',
     pillar: 'Reconnect',
     circles: ['Close Friends', 'Extended Family', 'Community & Neighbors'],
     roleHint: 'Nearby friends, cousins & neighbors',
-    title: 'Suggest a simple tea or walk',
-    prompt: 'Invite someone nearby for a low-key 20-minute walk, tea, or coffee—nothing fancy, just unhurried company.',
-    tip: 'Offering two relaxed times makes it easy for busy people to say yes.',
-    reflectionStarter: 'Looking forward to (or grateful for) unhurried time with ',
+    title: 'Invite someone for tea, dates, or a calm walk',
+    prompt: 'Suggest a low-key evening tea after iftar or a short daytime walk—nothing fancy, just unhurried company.',
+    tip: 'Offering two relaxed windows makes it easy for busy people to say yes.',
+    messageTemplate: 'Hi{{greetingName}}—would you be up for a simple tea after iftar or a short walk sometime this week? Completely relaxed, whatever timing feels easiest for you.',
+    reflectionStarter: 'Looking forward to (or grateful for) unhurried time with {{person}}: ',
   },
   {
     id: 'prompt-reconnect-branch',
     pillar: 'Reconnect',
     circles: ['Extended Family'],
     roleHint: 'Aunts, Uncles & Cousins',
-    title: 'Check in across a family branch',
-    prompt: 'Send a warm salaam or hello to an aunt, uncle, or cousin you mostly see at larger gatherings.',
-    tip: 'Checking in on an ordinary weekday keeps family ties warm all year.',
-    reflectionStarter: 'Grateful for the family tie I share with ',
+    title: 'Nurture a kinship tie across your family tree',
+    prompt: 'Send a warm salaam or hello to an aunt, uncle, or cousin you mostly see at larger gatherings—keeping kinship warm on an ordinary evening.',
+    tip: 'A brief weekday check-in keeps family bonds steady all year.',
+    messageTemplate: 'Salaam and Ramadan Mubarak{{greetingName}}! Hoping you and everyone at home are keeping well—I wanted to check in and send warm wishes your way.',
+    reflectionStarter: 'Grateful for the family tie I share with {{person}}: ',
   },
 
   // Express
@@ -158,9 +246,10 @@ export const CONNECTION_PROMPTS: readonly ConnectionPrompt[] = [
     circles: ['Community & Neighbors', 'Immediate Family', 'Mentors & Elders'],
     roleHint: 'Neighbors & Elders',
     title: 'Offer one concrete hand',
-    prompt: 'Instead of “let me know if you need anything,” offer one specific kindness—picking up groceries, sharing extra food, or a ride.',
+    prompt: 'Instead of “let me know if you need anything,” offer one specific kindness—picking up groceries, sharing soup, or helping with a ride.',
     tip: 'Concrete offers are much easier for people to accept comfortably.',
-    reflectionStarter: 'A small practical way I could show care for ',
+    messageTemplate: 'Thinking of you{{greetingName}}—I’m doing a grocery run later and would be genuinely glad to pick up a few things for you if that lightens your week.',
+    reflectionStarter: 'A small practical way I showed care for {{person}}: ',
   },
   {
     id: 'prompt-express-encouragement',
@@ -168,19 +257,21 @@ export const CONNECTION_PROMPTS: readonly ConnectionPrompt[] = [
     circles: ['Close Friends', 'Immediate Family', 'Extended Family'],
     roleHint: 'Anyone in a busy season',
     title: 'Send quiet encouragement',
-    prompt: 'Tell someone working hard toward a goal that you’re proud of their steadiness and rooting for them.',
-    tip: 'Encouragement before a big week or deadline stays with someone all day.',
-    reflectionStarter: 'Something I admire about how they’ve been showing up lately: ',
+    prompt: 'Tell someone balancing work, family, or fasting in a demanding week that you see their steadiness and are rooting for them.',
+    tip: 'Encouragement mid-week stays with someone all day.',
+    messageTemplate: 'Just a quick note{{greetingName}} to say I’ve been admiring your steadiness lately. Wishing you calm energy and ease through everything on your plate this week.',
+    reflectionStarter: 'Something I admire about how {{person}} has been showing up lately: ',
   },
   {
     id: 'prompt-express-share-food',
     pillar: 'Express',
     circles: ['Immediate Family', 'Extended Family', 'Community & Neighbors'],
     roleHint: 'Neighbors & nearby family',
-    title: 'Share a warm plate or treat',
-    prompt: 'When you cook a pot of soup, bake, or pick up fruit, set aside a small portion to drop off for a neighbor or relative.',
-    tip: 'A simple doorstep drop-off says “you are remembered” without needing a long visit.',
-    reflectionStarter: 'Sharing a small hospitality gesture with ',
+    title: 'Share iftar, soup, or a sweet treat',
+    prompt: 'When you cook, bake, or pick up dates or fruit, set aside a small portion to drop off for a neighbor or relative.',
+    tip: 'Simple generosity needs no formal hosting—just warmth.',
+    messageTemplate: 'Hi{{greetingName}}—I put together a little extra food and treats today and thought of you. Would it be alright if I dropped a small plate by your door later?',
+    reflectionStarter: 'Sharing a small hospitality gesture with {{person}}: ',
   },
   {
     id: 'prompt-express-care-words',
@@ -190,103 +281,114 @@ export const CONNECTION_PROMPTS: readonly ConnectionPrompt[] = [
     title: 'Say the warm thing out loud',
     prompt: 'Don’t save appreciation for special occasions—tell someone you love or respect why having them in your life matters.',
     tip: 'Two honest sentences are enough.',
-    reflectionStarter: 'Why I am grateful to have them in my life: ',
+    messageTemplate: 'Ramadan Mubarak{{greetingName}}—I just wanted to say out loud how thankful I am to have you in my life. Your warmth and presence mean more to me than I usually manage to say.',
+    reflectionStarter: 'Why I am grateful to have {{person}} in my life: ',
   },
 ];
 
-export const PRE_RAMADAN_STEPS: readonly PreRamadanStep[] = [
+export const RAMADAN_JOURNEY_STEPS: readonly RamadanJourneyStep[] = [
   // Deen — Heart, Gratitude & Kinship Care
   {
-    id: 'pre-deen-elders',
+    id: 'ramadan-deen-silat',
     track: 'deen',
     pillar: 'Reconnect',
     circles: ['Immediate Family', 'Extended Family', 'Mentors & Elders'],
-    title: 'Greet a parent, elder, or relative ahead of the month',
-    description: 'Reach out with a warm greeting or voice note before Ramadan arrives—ask how they are feeling and let them know they are in your thoughts.',
-    reflectionStarter: 'Before Ramadan begins, I reached out to an elder or relative and felt grateful for ',
+    title: 'Nurture a kinship tie (silat ar-rahim)',
+    description: 'Call or send a warm voice note to a parent, aunt, uncle, cousin, or elder—tending family bonds with patience and gentleness.',
+    reflectionStarter: 'Tending my kinship bond with {{person}} this Ramadan made me grateful for ',
+    fulfilledMessage: 'Intention fulfilled—tending kinship with quiet sincerity carries lasting warmth.',
   },
   {
-    id: 'pre-deen-dua',
+    id: 'ramadan-deen-dua',
     track: 'deen',
     pillar: 'Remember',
     circles: ['Immediate Family', 'Extended Family', 'Close Friends'],
-    title: 'Keep a quiet du‘a or gratitude list for loved ones',
-    description: 'Note three people who could use ease, healing, or peace right now so you remember them sincerely in your quiet moments and prayers.',
-    reflectionStarter: 'Three loved ones I want to hold in quiet du‘a and reflection ahead of Ramadan: ',
+    title: 'Hold loved ones in sincere du‘a at suhoor or before Maghrib',
+    description: 'Keep someone by name in your quiet prayers or reflections—asking for their ease, healing, and peace without needing anything in return.',
+    reflectionStarter: 'Holding {{person}} in quiet du‘a this Ramadan reminded me of ',
+    fulfilledMessage: 'Intention fulfilled—remembering someone quietly in du‘a is one of the gentlest forms of care.',
   },
   {
-    id: 'pre-deen-gratitude',
-    track: 'deen',
-    pillar: 'Appreciate',
-    circles: ['Immediate Family', 'Extended Family', 'Close Friends', 'Mentors & Elders'],
-    title: 'Record one sincere gratitude reflection',
-    description: 'Pause to thank God—or simply sit in quiet gratitude—for someone whose steadiness carried you through the past year.',
-    reflectionStarter: 'Entering this season, I am deeply thankful for ',
-  },
-  {
-    id: 'pre-deen-soften',
+    id: 'ramadan-deen-soften',
     track: 'deen',
     pillar: 'Reconnect',
     circles: ['Extended Family', 'Close Friends'],
-    title: 'Soften a quiet distance with kindness',
-    description: 'Think of one family tie or friendship that drifted without ill will, and send a gentle, warm hello to open the door again.',
-    reflectionStarter: 'Sending a gentle hello to reconnect with ',
+    title: 'Soften a quiet distance with gentleness',
+    description: 'Reach out to one relative or friend where time or busyness created a quiet gap, opening the door with a warm, unhurried greeting.',
+    reflectionStarter: 'Softening a quiet distance with {{person}} brought me peace because ',
+    fulfilledMessage: 'Intention fulfilled—one gentle greeting is often all it takes to keep a door open.',
   },
   {
-    id: 'pre-deen-intention',
+    id: 'ramadan-deen-gratitude',
+    track: 'deen',
+    pillar: 'Appreciate',
+    circles: ['Immediate Family', 'Extended Family', 'Close Friends', 'Mentors & Elders'],
+    title: 'Pause in gratitude for someone placed in your life',
+    description: 'Thank Allah—or simply sit in heartfelt gratitude—for one person whose steadiness, patience, or kindness carried you this year, and tell them.',
+    reflectionStarter: 'I am deeply grateful to have {{person}} in my life because ',
+    fulfilledMessage: 'Intention fulfilled—naming gratitude out loud honors both the giver and the bond.',
+  },
+  {
+    id: 'ramadan-deen-elder',
     track: 'deen',
     pillar: 'Express',
-    circles: ['Immediate Family', 'Close Friends', 'Mentors & Elders'],
-    title: 'Set a calm intention for 2–3 people to tend',
-    description: 'Choose a small handful of relationships to care for thoughtfully this month—steady sincerity matters far more than doing everything at once.',
-    reflectionStarter: 'My calm intention for tending my circle this month: ',
+    circles: ['Mentors & Elders', 'Immediate Family', 'Extended Family'],
+    title: 'Give an elder or mentor your unhurried attention',
+    description: 'Set aside ten calm minutes to listen without multitasking—asking how they are feeling and letting them know their wisdom is cherished.',
+    reflectionStarter: 'Listening without rushing to {{person}} taught me ',
+    fulfilledMessage: 'Intention fulfilled—unhurried presence is one of the rarest gifts we can offer.',
   },
 
-  // Dunya — Practical, Everyday & Neighborly Care
+  // Dunya — Everyday & Neighborly Care
   {
-    id: 'pre-dunya-neighbor',
+    id: 'ramadan-dunya-iftar',
     track: 'dunya',
     pillar: 'Express',
-    circles: ['Community & Neighbors'],
-    title: 'Check in on a neighbor who lives alone or carries a lot',
-    description: 'Say hello in the hallway or send a quick message asking if they could use a hand with groceries, errands, or a shared warm meal.',
-    reflectionStarter: 'Checking in on my neighbor reminded me that ',
+    circles: ['Community & Neighbors', 'Close Friends', 'Extended Family'],
+    title: 'Share iftar, dates, or a warm plate nearby',
+    description: 'Drop off a bowl of soup, dates, fruit, or a simple home-cooked plate for a neighbor or friend—warm hospitality without overwhelm.',
+    reflectionStarter: 'Sharing a simple plate with {{person}} reminded me that ',
+    fulfilledMessage: 'Intention fulfilled—simple generosity warms a whole street.',
   },
   {
-    id: 'pre-dunya-promises',
+    id: 'ramadan-dunya-neighbor',
+    track: 'dunya',
+    pillar: 'Reconnect',
+    circles: ['Community & Neighbors', 'Extended Family'],
+    title: 'Check in on a busy or isolated neighbor',
+    description: 'Say hello in the hallway or send a brief, warm message to someone who lives alone or carries a heavy household load.',
+    reflectionStarter: 'Checking in on {{person}} reminded me how meaningful small neighborly care is: ',
+    fulfilledMessage: 'Intention fulfilled—noticing someone nearby makes a community feel like home.',
+  },
+  {
+    id: 'ramadan-dunya-promise',
     track: 'dunya',
     pillar: 'Remember',
     circles: ['Extended Family', 'Close Friends', 'Community & Neighbors'],
-    title: 'Clear one small lingering promise before routines shift',
-    description: 'Return a borrowed item, send a promised recipe or photo, or answer a message you’ve been meaning to get back to before schedules get full.',
-    reflectionStarter: 'Clearing a small promise before the month begins felt peaceful because ',
+    title: 'Honor one small lingering promise',
+    description: 'Return a borrowed dish, share a promised recipe or photo, or answer a message you meant to get back to so the loop closes peacefully.',
+    reflectionStarter: 'Closing a small open loop with {{person}} felt calm because ',
+    fulfilledMessage: 'Intention fulfilled—small follow-throughs quietly strengthen trust.',
   },
   {
-    id: 'pre-dunya-rhythms',
-    track: 'dunya',
-    pillar: 'Reconnect',
-    circles: ['Immediate Family', 'Close Friends'],
-    title: 'Share a realistic check-in rhythm with busy loved ones',
-    description: 'Let close family or friends know when evenings or mornings are easiest to call so staying connected feels light instead of rushed.',
-    reflectionStarter: 'Coordinating an easier rhythm to stay in touch with ',
-  },
-  {
-    id: 'pre-dunya-meal',
-    track: 'dunya',
-    pillar: 'Appreciate',
-    circles: ['Immediate Family', 'Extended Family', 'Close Friends', 'Community & Neighbors'],
-    title: 'Plan one simple shared meal, tea, or walk',
-    description: 'Put a relaxed visit or shared plate on the calendar ahead of time—good hospitality doesn’t need perfection, just warmth.',
-    reflectionStarter: 'Looking forward to sharing simple hospitality with ',
-  },
-  {
-    id: 'pre-dunya-community',
+    id: 'ramadan-dunya-help',
     track: 'dunya',
     pillar: 'Express',
-    circles: ['Mentors & Elders', 'Community & Neighbors'],
-    title: 'Ask a local organizer or mentor how you can help',
-    description: 'Send a quick note to someone coordinating a pantry, neighborhood meal, or community effort to ask what small practical support would be useful.',
-    reflectionStarter: 'Offering practical support to our community with ',
+    circles: ['Community & Neighbors', 'Immediate Family', 'Mentors & Elders'],
+    title: 'Offer one small, specific hand without overwhelm',
+    description: 'Offer one concrete kindness that fits your energy—picking up groceries, sharing a ride, or helping with a small errand.',
+    reflectionStarter: 'Helping {{person}} in a small practical way showed me ',
+    fulfilledMessage: 'Intention fulfilled—sustainable, honest care matters more than grand gestures.',
+  },
+  {
+    id: 'ramadan-dunya-appreciate',
+    track: 'dunya',
+    pillar: 'Appreciate',
+    circles: ['Immediate Family', 'Close Friends', 'Community & Neighbors'],
+    title: 'Appreciate someone’s everyday steadiness',
+    description: 'Send a clear, warm thank-you to someone who quietly keeps family routines, friendships, or local community spaces running smoothly.',
+    reflectionStarter: 'I wanted {{person}} to know I notice and appreciate ',
+    fulfilledMessage: 'Intention fulfilled—seeing everyday effort helps people feel truly valued.',
   },
 ];
 
@@ -295,12 +397,14 @@ export const PROMPTS_PROGRESS_KEY = 'amanah.promptsProgress.v1';
 export interface PromptsProgress {
   completedPromptIds: string[];
   completedChallengeIds: string[];
+  assignedPeople: Record<string, string>;
 }
 
 interface StoredProgress {
   version: 1;
   completedPromptIds: string[];
   completedChallengeIds: string[];
+  assignedPeople?: Record<string, string>;
 }
 
 export type ProgressLoadResult =
@@ -308,7 +412,7 @@ export type ProgressLoadResult =
   | { status: 'corrupt'; error: string; raw: string };
 
 export function emptyProgress(): PromptsProgress {
-  return { completedPromptIds: [], completedChallengeIds: [] };
+  return { completedPromptIds: [], completedChallengeIds: [], assignedPeople: {} };
 }
 
 export function loadPromptsProgress(): ProgressLoadResult {
@@ -330,11 +434,21 @@ export function loadPromptsProgress(): ProgressLoadResult {
     ) {
       throw new Error('Unexpected prompts progress structure');
     }
+    const assignedPeople: Record<string, string> = {};
+    if (data.assignedPeople !== undefined) {
+      if (typeof data.assignedPeople !== 'object' || data.assignedPeople === null || Array.isArray(data.assignedPeople)) {
+        throw new Error('Unexpected assignedPeople structure');
+      }
+      for (const [k, v] of Object.entries(data.assignedPeople)) {
+        if (typeof v === 'string' && v.trim()) assignedPeople[k] = v;
+      }
+    }
     return {
       status: 'ok',
       progress: {
         completedPromptIds: [...new Set(data.completedPromptIds)],
         completedChallengeIds: [...new Set(data.completedChallengeIds)],
+        assignedPeople,
       },
     };
   } catch (e) {
@@ -347,6 +461,7 @@ export function savePromptsProgress(progress: PromptsProgress) {
     version: 1,
     completedPromptIds: [...new Set(progress.completedPromptIds)],
     completedChallengeIds: [...new Set(progress.completedChallengeIds)],
+    assignedPeople: { ...progress.assignedPeople },
   };
   const serialized = JSON.stringify(data);
   if (localStorage.getItem(PROMPTS_PROGRESS_KEY) !== serialized) {
@@ -356,6 +471,106 @@ export function savePromptsProgress(progress: PromptsProgress) {
 
 export function toggleProgressId(ids: string[], id: string): string[] {
   return ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+}
+
+export function assignPersonToStep(
+  assignedPeople: Record<string, string>,
+  stepId: string,
+  personId: string | undefined,
+): Record<string, string> {
+  const next = { ...assignedPeople };
+  if (personId) {
+    next[stepId] = personId;
+  } else {
+    delete next[stepId];
+  }
+  return next;
+}
+
+const HONORIFIC_RE = /^(dr\.?|prof\.?|professor|imam|sheikh|shaykh|ustadh|ustadha|mr\.?|mrs\.?|ms\.?|aunt|auntie|uncle)$/i;
+
+export function firstNameOf(person: Pick<Person, 'name'>): string {
+  const trimmed = person.name.trim();
+  if (!trimmed) return 'friend';
+  const parts = trimmed.split(/\s+/);
+  if (parts.length >= 2 && HONORIFIC_RE.test(parts[0])) {
+    return `${parts[0]} ${parts.length >= 3 && /^(dr\.?|prof\.?|professor|mr\.?|mrs\.?|ms\.?)$/i.test(parts[0]) ? parts[parts.length - 1] : parts[1]}`;
+  }
+  return parts[0] ?? trimmed;
+}
+
+export function renderMessageStarter(template: string, person?: Pick<Person, 'name'> | null): string {
+  const first = person ? firstNameOf(person) : null;
+  return template
+    .replace(/\{\{greetingName\}\}/g, first ? ` ${first}` : '')
+    .replace(/\{\{name\}\}/g, first ?? 'friend');
+}
+
+export function renderReflectionStarter(template: string, person?: Pick<Person, 'name'> | null): string {
+  const label = person ? person.name.trim() : 'someone in my circle';
+  return template.replace(/\{\{person\}\}/g, label);
+}
+
+export function suggestPeopleForCircles(
+  people: readonly Person[],
+  circles: readonly Branch[],
+  limit = 3,
+): Person[] {
+  if (people.length === 0 || limit <= 0) return [];
+  const matching = people.filter((p) => circles.includes(p.branch));
+  const pool = matching.length > 0 ? matching : [...people];
+  return [...pool]
+    .sort((a, b) => {
+      const aUrgency = isDue(a) ? 0 : isSoon(a) ? 1 : 2;
+      const bUrgency = isDue(b) ? 0 : isSoon(b) ? 1 : 2;
+      if (aUrgency !== bUrgency) return aUrgency - bUrgency;
+      if (b.daysAgo !== a.daysAgo) return b.daysAgo - a.daysAgo;
+      return a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
+    })
+    .slice(0, limit);
+}
+
+export interface RamadanAmanahPairing {
+  amanah: RamadanAmanah;
+  person: Person | null;
+  pairKey: string;
+}
+
+export function pickRamadanAmanah(
+  people: readonly Person[],
+  currentPairKey?: string,
+  randomFn: () => number = Math.random,
+): RamadanAmanahPairing {
+  const candidates: RamadanAmanahPairing[] = [];
+  if (people.length > 0) {
+    for (const amanah of RAMADAN_AMANAHS) {
+      const suggested = suggestPeopleForCircles(people, amanah.circles, 2);
+      for (const person of suggested) {
+        candidates.push({ amanah, person, pairKey: `${amanah.id}::${person.id}` });
+      }
+    }
+  } else {
+    for (const amanah of RAMADAN_AMANAHS) {
+      candidates.push({ amanah, person: null, pairKey: `${amanah.id}::none` });
+    }
+  }
+
+  // Prefer pairings with due/soon people first when selecting initially, while still allowing rotation across all pairings
+  const pool = currentPairKey
+    ? candidates.filter((c) => c.pairKey !== currentPairKey)
+    : candidates;
+  const list = pool.length > 0 ? pool : candidates;
+
+  if (!currentPairKey && people.length > 0) {
+    const dueFirst = list.filter((c) => c.person && (isDue(c.person) || isSoon(c.person)));
+    if (dueFirst.length > 0) {
+      const idx = Math.floor(Math.max(0, Math.min(0.999999, randomFn())) * dueFirst.length);
+      return dueFirst[idx] ?? dueFirst[0];
+    }
+  }
+
+  const idx = Math.floor(Math.max(0, Math.min(0.999999, randomFn())) * list.length);
+  return list[idx] ?? list[0];
 }
 
 export interface PromptFilter {

@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BRANCHES } from './people.ts';
+import { BRANCHES, seedPeople } from './people.ts';
+const SEED_PEOPLE = seedPeople();
 import {
   consumeGratitudeDraft, filterGratitude, formatReflectionDate, GRATITUDE_KEY, loadGratitude, PILLARS,
   saveGratitude, saveGratitudeDraft, type GratitudeEntry,
 } from './gratitude.ts';
 import {
-  CONNECTION_PROMPTS, filterPrompts, loadPromptsProgress, pickGentlePrompt, PRE_RAMADAN_STEPS,
-  PROMPTS_PROGRESS_KEY, savePromptsProgress, toggleProgressId,
+  assignPersonToStep, CONNECTION_PROMPTS, filterPrompts, loadPromptsProgress, pickGentlePrompt,
+  pickRamadanAmanah, PROMPTS_PROGRESS_KEY, RAMADAN_AMANAHS, RAMADAN_JOURNEY_STEPS, renderMessageStarter,
+  renderReflectionStarter, savePromptsProgress, suggestPeopleForCircles, toggleProgressId,
 } from './prompts.ts';
 
 function withMemoryStorage(run: (store: Map<string, string>) => void) {
@@ -22,7 +24,6 @@ function withMemoryStorage(run: (store: Map<string, string>) => void) {
   try {
     run(store);
   } finally {
-    // leave clean
     store.clear();
   }
 }
@@ -80,14 +81,50 @@ test('formatReflectionDate labels today, yesterday, and recent days cleanly', ()
   assert.equal(formatReflectionDate('2026-12-05T09:00:00Z', now), '3 days ago');
 });
 
-test('connection prompts cover all four pillars and all five relationship circles', () => {
+test('connection prompts cover all four pillars, all five relationship circles, and include message starters', () => {
   for (const pillar of PILLARS) {
     assert.ok(CONNECTION_PROMPTS.some((p) => p.pillar === pillar), `missing pillar ${pillar}`);
   }
   for (const branch of BRANCHES) {
     assert.ok(CONNECTION_PROMPTS.some((p) => p.circles.includes(branch)), `missing branch ${branch}`);
   }
+  for (const prompt of CONNECTION_PROMPTS) {
+    assert.ok(prompt.messageTemplate.trim().length > 20, `missing messageTemplate for ${prompt.id}`);
+  }
   assert.ok(filterPrompts(CONNECTION_PROMPTS, { pillar: 'Reconnect', circle: 'Extended Family' }).length >= 1);
+});
+
+test('Today’s Ramadan Amanah pairs a real person from the circle and rotates cleanly', () => {
+  assert.ok(RAMADAN_AMANAHS.length >= 4);
+  const first = pickRamadanAmanah(SEED_PEOPLE, undefined, () => 0);
+  assert.ok(first.person, 'should pair with a real person when circle is non-empty');
+  const second = pickRamadanAmanah(SEED_PEOPLE, first.pairKey, () => 0);
+  assert.notEqual(second.pairKey, first.pairKey);
+
+  const emptyPick = pickRamadanAmanah([], undefined, () => 0);
+  assert.equal(emptyPick.person, null);
+
+  const suggested = suggestPeopleForCircles(SEED_PEOPLE, ['Community & Neighbors'], 2);
+  assert.ok(suggested.length >= 1);
+  assert.equal(suggested[0].branch, 'Community & Neighbors');
+});
+
+test('message and reflection starters personalize cleanly with or without a paired person', () => {
+  const mom = SEED_PEOPLE[0];
+  const withPerson = renderMessageStarter('Ramadan Mubarak{{greetingName}}—thinking of you.', mom);
+  assert.ok(withPerson.includes(mom.name.split(' ')[0]));
+  assert.equal(renderMessageStarter('Ramadan Mubarak{{greetingName}}—thinking of you.', null), 'Ramadan Mubarak—thinking of you.');
+  assert.equal(
+    renderMessageStarter('Warm Ramadan greetings{{greetingName}}.', { name: 'Professor David Mensah' }),
+    'Warm Ramadan greetings Professor Mensah.',
+  );
+  assert.equal(
+    renderMessageStarter('Warm Ramadan greetings{{greetingName}}.', { name: 'Dr. Salma Ezzat' }),
+    'Warm Ramadan greetings Dr. Ezzat.',
+  );
+
+  assert.equal(renderReflectionStarter('Grateful for {{person}} today.', mom), `Grateful for ${mom.name} today.`);
+  assert.equal(renderReflectionStarter('Grateful for {{person}} today.', null), 'Grateful for someone in my circle today.');
 });
 
 test('pickGentlePrompt rotates away from the currently shown prompt when alternatives exist', () => {
@@ -98,21 +135,34 @@ test('pickGentlePrompt rotates away from the currently shown prompt when alterna
   assert.equal(pickGentlePrompt([], undefined), null);
 });
 
-test('Pre-Ramadan Challenge covers both deen and dunya tracks and persists self-paced progress cleanly', () => {
-  assert.ok(PRE_RAMADAN_STEPS.filter((s) => s.track === 'deen').length >= 4);
-  assert.ok(PRE_RAMADAN_STEPS.filter((s) => s.track === 'dunya').length >= 4);
+test('Ramadan Bonds Journey covers Deen and Dunya tracks and persists fulfillment and person assignments cleanly', () => {
+  assert.ok(RAMADAN_JOURNEY_STEPS.filter((s) => s.track === 'deen').length >= 5);
+  assert.ok(RAMADAN_JOURNEY_STEPS.filter((s) => s.track === 'dunya').length >= 5);
   withMemoryStorage((store) => {
     const first = loadPromptsProgress();
     assert.equal(first.status, 'ok');
     assert.equal(first.progress.completedChallengeIds.length, 0);
+    assert.deepEqual(first.progress.assignedPeople, {});
 
-    const nextIds = toggleProgressId([], PRE_RAMADAN_STEPS[0].id);
-    savePromptsProgress({ completedPromptIds: [CONNECTION_PROMPTS[0].id], completedChallengeIds: nextIds });
+    const stepId = RAMADAN_JOURNEY_STEPS[0].id;
+    const nextIds = toggleProgressId([], stepId);
+    const assigned = assignPersonToStep({}, stepId, SEED_PEOPLE[0].id);
+    savePromptsProgress({
+      completedPromptIds: [CONNECTION_PROMPTS[0].id],
+      completedChallengeIds: nextIds,
+      assignedPeople: assigned,
+    });
 
     const reloaded = loadPromptsProgress();
     assert.equal(reloaded.status, 'ok');
-    assert.deepEqual(reloaded.progress.completedChallengeIds, [PRE_RAMADAN_STEPS[0].id]);
-    assert.deepEqual(reloaded.progress.completedPromptIds, [CONNECTION_PROMPTS[0].id]);
+    assert.deepEqual(reloaded.progress.completedChallengeIds, [stepId]);
+    assert.equal(reloaded.progress.assignedPeople[stepId], SEED_PEOPLE[0].id);
+
+    // Backward-compatible with legacy saved payloads lacking assignedPeople
+    store.set(PROMPTS_PROGRESS_KEY, JSON.stringify({ version: 1, completedPromptIds: [], completedChallengeIds: [stepId] }));
+    const legacy = loadPromptsProgress();
+    assert.equal(legacy.status, 'ok');
+    assert.deepEqual(legacy.progress.assignedPeople, {});
 
     store.set(PROMPTS_PROGRESS_KEY, 'not-json');
     assert.equal(loadPromptsProgress().status, 'corrupt');
