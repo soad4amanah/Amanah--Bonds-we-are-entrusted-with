@@ -25,13 +25,15 @@ interface FormState {
   freqDays: string;
   daysAgo: string;
   gender: GenderChoice;
+  phone: string;
+  email: string;
   notes: string;
   context: string;
 }
 
 const empty: FormState = {
   name: '', branch: 'Immediate Family', primaryRole: '', extraRole: '', parentId: ROOT_ID,
-  freqDays: '7', daysAgo: '0', gender: 'auto', notes: '', context: '',
+  freqDays: '7', daysAgo: '0', gender: 'auto', phone: '', email: '', notes: '', context: '',
 };
 
 const field = 'w-full rounded-xl border border-input bg-background/60 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring/50 focus:border-primary transition';
@@ -62,6 +64,7 @@ export function PersonDialog({
         primaryRole: editing.roles[0] ?? '', extraRole: editing.roles.slice(1).join(', '),
         parentId: editing.parentId, freqDays: String(editing.freqDays), daysAgo: String(editing.daysAgo),
         gender: editing.genderManual && editing.gender ? editing.gender : 'auto',
+        phone: editing.phone ?? '', email: editing.email ?? '',
         notes: editing.notes, context: editing.context,
       });
     } else setF(empty);
@@ -97,6 +100,8 @@ export function PersonDialog({
     setErrors(errs);
     if (Object.keys(errs).length) return;
     const manual = f.gender !== 'auto';
+    const phone = f.phone.trim();
+    const email = f.email.trim();
     onSave({
       id: editing?.id ?? newId(),
       name: f.name.trim(),
@@ -109,6 +114,8 @@ export function PersonDialog({
       daysAgo: ago,
       notes: f.notes.trim(),
       context: f.context.trim(),
+      ...(phone ? { phone } : {}),
+      ...(email ? { email } : {}),
     });
     onOpenChange(false);
   };
@@ -175,6 +182,17 @@ export function PersonDialog({
             <label htmlFor="pf-context" className={lbl}>Context</label>
             <input id="pf-context" data-testid="input-context" placeholder="Where they are, how you know them" className={field} value={f.context} onChange={(e) => set('context', e.target.value)} />
           </div>
+          <div>
+            <label htmlFor="pf-phone" className={lbl}>Phone <span className="text-muted-foreground font-normal">(optional)</span></label>
+            <input id="pf-phone" data-testid="input-phone" type="tel" inputMode="tel" autoComplete="off" placeholder="e.g. +1 555 014 2810" className={field} value={f.phone} onChange={(e) => set('phone', e.target.value)} />
+          </div>
+          <div>
+            <label htmlFor="pf-email" className={lbl}>Email <span className="text-muted-foreground font-normal">(optional)</span></label>
+            <input id="pf-email" data-testid="input-email" type="email" inputMode="email" autoComplete="off" placeholder="e.g. name@example.com" className={field} value={f.email} onChange={(e) => set('email', e.target.value)} />
+          </div>
+          <p className="sm:col-span-2 -mt-2 text-xs text-muted-foreground">
+            Typed and saved only in this browser. Amanah never asks for device contacts or email inbox access.
+          </p>
           <div className="sm:col-span-2">
             <label htmlFor="pf-notes" className={lbl}>Care notes</label>
             <textarea id="pf-notes" data-testid="input-notes" rows={3} placeholder="What matters to them right now?" className={field + ' resize-y'} value={f.notes} onChange={(e) => set('notes', e.target.value)} />

@@ -26,6 +26,7 @@ export interface RamadanAmanah {
 
 export type ChallengeTrack = 'deen' | 'dunya';
 export type JourneyStatusFilter = 'all' | 'in_progress' | 'fulfilled';
+export type JourneyMode = 'ramadan' | 'year_round';
 
 export interface RamadanJourneyStep {
   id: string;
@@ -433,6 +434,136 @@ export const RAMADAN_JOURNEY_STEPS: readonly RamadanJourneyStep[] = [
   },
 ];
 
+export const YEAR_ROUND_JOURNEY_STEPS: readonly RamadanJourneyStep[] = [
+  // Heart & Principles (track: 'deen', 6 intentions grounded in core Islamic values — open & welcoming for all)
+  {
+    id: 'year-heart-amanah',
+    track: 'deen',
+    pillar: 'Remember',
+    circles: ['Immediate Family', 'Extended Family', 'Close Friends'],
+    title: 'Honor a relationship as an amanah (sacred trust)',
+    description: 'Pause to remember someone entrusted to your care—a parent, sibling, friend, or child—and check in with steady presence rather than waiting for a crisis or holiday.',
+    reflectionStarter: 'Honoring my bond with {{person}} as a trust reminded me to ',
+    fulfilledMessage: 'Intention fulfilled—showing up steadily is how trust deepens over the years.',
+  },
+  {
+    id: 'year-heart-gratitude',
+    track: 'deen',
+    pillar: 'Appreciate',
+    circles: ['Immediate Family', 'Extended Family', 'Close Friends', 'Mentors & Elders'],
+    title: 'Practice sincere gratitude out loud',
+    description: 'Name one specific kindness, sacrifice, or quiet strength someone shared with you and thank them directly—gratitude warms both hearts.',
+    reflectionStarter: 'Thanking {{person}} specifically reminded me how grateful I am for ',
+    fulfilledMessage: 'Intention fulfilled—naming gratitude clearly lets people feel truly seen.',
+  },
+  {
+    id: 'year-heart-word',
+    track: 'deen',
+    pillar: 'Remember',
+    circles: ['Extended Family', 'Close Friends', 'Community & Neighbors', 'Mentors & Elders'],
+    title: 'Keep your word on one small commitment',
+    description: 'Close one small loop you promised—a call you meant to return, a recipe or link to send, or a borrowed item—treating reliability as a form of care.',
+    reflectionStarter: 'Keeping my word with {{person}} felt grounding because ',
+    fulfilledMessage: 'Intention fulfilled—quiet reliability builds lasting peace in every relationship.',
+  },
+  {
+    id: 'year-heart-gentleness',
+    track: 'deen',
+    pillar: 'Reconnect',
+    circles: ['Immediate Family', 'Extended Family', 'Close Friends'],
+    title: 'Lead with gentleness in a tender conversation',
+    description: 'Reach out to someone after a busy spell or minor friction with softness, patience, and good assumptions—choosing warmth over keeping score.',
+    reflectionStarter: 'Choosing gentleness with {{person}} helped me remember ',
+    fulfilledMessage: 'Intention fulfilled—soft words keep doors open long after busy seasons pass.',
+  },
+  {
+    id: 'year-heart-elders',
+    track: 'deen',
+    pillar: 'Express',
+    circles: ['Mentors & Elders', 'Immediate Family', 'Extended Family'],
+    title: 'Honor an elder, parent, or mentor with unhurried time',
+    description: 'Give ten distraction-free minutes to listen to a parent, grandparent, or mentor—asking about their well-being and valuing their lived wisdom.',
+    reflectionStarter: 'Spending unhurried time with {{person}} taught me ',
+    fulfilledMessage: 'Intention fulfilled—unhurried attention is one of the finest ways to show respect.',
+  },
+  {
+    id: 'year-heart-quiet-care',
+    track: 'deen',
+    pillar: 'Remember',
+    circles: ['Immediate Family', 'Extended Family', 'Close Friends', 'Mentors & Elders'],
+    title: 'Hold someone in quiet prayer, du‘a, or warm reflection',
+    description: 'Take a calm moment in your day to wish someone carrying a heavy week ease, health, and peace—and optionally send a short line letting them know they crossed your mind.',
+    reflectionStarter: 'Holding {{person}} in my quiet thoughts and prayers today: ',
+    fulfilledMessage: 'Intention fulfilled—sincere care begins in the heart before a single word is sent.',
+  },
+
+  // Everyday Care (track: 'dunya', 6 intentions for family, neighbors, and sustainable rhythm)
+  {
+    id: 'year-care-neighbor',
+    track: 'dunya',
+    pillar: 'Reconnect',
+    circles: ['Community & Neighbors', 'Extended Family'],
+    title: 'Look out for a neighbor or someone nearby',
+    description: 'Offer a warm greeting, check in on someone who lives alone, or share a small seasonal gesture so your street or building feels welcoming all year.',
+    reflectionStarter: 'Checking in with my neighbor {{person}} reminded me that ',
+    fulfilledMessage: 'Intention fulfilled—neighborly warmth turns nearby addresses into real community.',
+  },
+  {
+    id: 'year-care-family-tie',
+    track: 'dunya',
+    pillar: 'Reconnect',
+    circles: ['Immediate Family', 'Extended Family'],
+    title: 'Tend a family tie on an ordinary weekday',
+    description: 'Send a brief voice note, photo, or hello to a relative you mostly see at larger gatherings—keeping kinship warm between milestones.',
+    reflectionStarter: 'Connecting with {{person}} on an ordinary day reminded me how much I value ',
+    fulfilledMessage: 'Intention fulfilled—ordinary weekday hellos are what keep family ties resilient.',
+  },
+  {
+    id: 'year-care-table',
+    track: 'dunya',
+    pillar: 'Express',
+    circles: ['Immediate Family', 'Extended Family', 'Close Friends', 'Community & Neighbors'],
+    title: 'Share a simple meal, tea, or warm plate',
+    description: 'Invite someone over for unhurried tea or drop off a small portion of something you cooked—simple hospitality without perfection or stress.',
+    reflectionStarter: 'Sharing simple hospitality with {{person}} brought warmth because ',
+    fulfilledMessage: 'Intention fulfilled—generosity needs no formality, only sincerity.',
+  },
+  {
+    id: 'year-care-practical',
+    track: 'dunya',
+    pillar: 'Express',
+    circles: ['Community & Neighbors', 'Immediate Family', 'Close Friends', 'Mentors & Elders'],
+    title: 'Offer one concrete, manageable hand',
+    description: 'Instead of a vague offer, suggest one small task that fits your energy—picking up groceries, giving a ride, or sharing a helpful resource.',
+    reflectionStarter: 'Helping {{person}} in a small practical way showed me ',
+    fulfilledMessage: 'Intention fulfilled—honest, sustainable help is easy for loved ones to receive.',
+  },
+  {
+    id: 'year-care-steadiness',
+    track: 'dunya',
+    pillar: 'Appreciate',
+    circles: ['Immediate Family', 'Close Friends', 'Community & Neighbors'],
+    title: 'Notice and thank someone’s everyday steadiness',
+    description: 'Tell a friend, partner, relative, or community helper that you see the quiet, consistent care they bring to the people around them.',
+    reflectionStarter: 'Something steady I notice and appreciate about {{person}}: ',
+    fulfilledMessage: 'Intention fulfilled—acknowledging quiet effort keeps generous people encouraged.',
+  },
+  {
+    id: 'year-care-rhythm',
+    track: 'dunya',
+    pillar: 'Remember',
+    circles: ['Immediate Family', 'Close Friends'],
+    title: 'Protect an unhurried rhythm for the people who matter',
+    description: 'Clear one small distraction this week so you have calm space for a real conversation, walk, or phone call without watching the clock.',
+    reflectionStarter: 'Making unhurried space for {{person}} reminded me ',
+    fulfilledMessage: 'Intention fulfilled—protecting your pace protects the bonds you care about most.',
+  },
+];
+
+export function getJourneySteps(mode: JourneyMode): readonly RamadanJourneyStep[] {
+  return mode === 'year_round' ? YEAR_ROUND_JOURNEY_STEPS : RAMADAN_JOURNEY_STEPS;
+}
+
 export const PROMPTS_PROGRESS_KEY = 'amanah.promptsProgress.v1';
 
 export interface PromptsProgress {
@@ -440,6 +571,7 @@ export interface PromptsProgress {
   completedChallengeIds: string[];
   assignedPeople: Record<string, string[]>;
   stepNotes: Record<string, string>;
+  journeyMode?: JourneyMode;
 }
 
 interface StoredProgress {
@@ -448,6 +580,7 @@ interface StoredProgress {
   completedChallengeIds: string[];
   assignedPeople?: Record<string, string | string[]>;
   stepNotes?: Record<string, string>;
+  journeyMode?: JourneyMode;
 }
 
 export type ProgressLoadResult =
@@ -455,7 +588,7 @@ export type ProgressLoadResult =
   | { status: 'corrupt'; error: string; raw: string };
 
 export function emptyProgress(): PromptsProgress {
-  return { completedPromptIds: [], completedChallengeIds: [], assignedPeople: {}, stepNotes: {} };
+  return { completedPromptIds: [], completedChallengeIds: [], assignedPeople: {}, stepNotes: {}, journeyMode: 'ramadan' };
 }
 
 export function loadPromptsProgress(): ProgressLoadResult {
@@ -501,6 +634,7 @@ export function loadPromptsProgress(): ProgressLoadResult {
         if (typeof v === 'string' && v.length > 0) stepNotes[k] = v;
       }
     }
+    const journeyMode: JourneyMode = data.journeyMode === 'year_round' ? 'year_round' : 'ramadan';
     return {
       status: 'ok',
       progress: {
@@ -508,6 +642,7 @@ export function loadPromptsProgress(): ProgressLoadResult {
         completedChallengeIds: [...new Set(data.completedChallengeIds)],
         assignedPeople,
         stepNotes,
+        journeyMode,
       },
     };
   } catch (e) {
@@ -526,6 +661,7 @@ export function savePromptsProgress(progress: PromptsProgress) {
     completedChallengeIds: [...new Set(progress.completedChallengeIds)],
     assignedPeople: { ...progress.assignedPeople },
     stepNotes: cleanNotes,
+    journeyMode: progress.journeyMode === 'year_round' ? 'year_round' : 'ramadan',
   };
   const serialized = JSON.stringify(data);
   if (localStorage.getItem(PROMPTS_PROGRESS_KEY) !== serialized) {

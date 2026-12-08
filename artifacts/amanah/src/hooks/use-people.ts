@@ -68,6 +68,14 @@ export function usePeople() {
     (id: string) => commit((prev) => prev.map((x) => (x.id === id ? { ...x, daysAgo: 0 } : x))),
     [commit],
   );
+  const logCheckInMany = useCallback(
+    (ids: readonly string[]) => {
+      const target = new Set(ids);
+      if (target.size === 0) return;
+      commit((prev) => prev.map((x) => (target.has(x.id) ? { ...x, daysAgo: 0 } : x)));
+    },
+    [commit],
+  );
   const resetSample = useCallback(() => {
     const seed = seedPeople();
     setLoadError(null);
@@ -76,5 +84,5 @@ export function usePeople() {
 
   const retrySave = useCallback(() => persist(people), [persist, people]);
 
-  return { people, loadError, saveError, add, update, remove, logCheckIn, resetSample, retrySave };
+  return { people, loadError, saveError, add, update, remove, logCheckIn, logCheckInMany, resetSample, retrySave };
 }

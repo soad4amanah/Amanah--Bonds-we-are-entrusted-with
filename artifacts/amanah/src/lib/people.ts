@@ -20,6 +20,8 @@ export interface Person {
   daysAgo: number;
   notes: string;
   context: string;
+  phone?: string;
+  email?: string;
 }
 
 export const ROOT_ID = 'you';
@@ -156,13 +158,16 @@ function dayDiff(fromKey: string, toKey: string) {
 function validPerson(x: unknown): x is Person {
   if (!x || typeof x !== 'object') return false;
   const p = x as Record<string, unknown>;
+  const validPhone = p.phone === undefined || typeof p.phone === 'string';
+  const validEmail = p.email === undefined || typeof p.email === 'string';
   return (
     typeof p.id === 'string' && typeof p.name === 'string' &&
     BRANCHES.includes(p.branch as Branch) && typeof p.parentId === 'string' &&
     Array.isArray(p.roles) && p.roles.every((r) => typeof r === 'string') &&
     Number.isInteger(p.freqDays) && (p.freqDays as number) > 0 &&
     Number.isInteger(p.daysAgo) && (p.daysAgo as number) >= 0 &&
-    typeof p.notes === 'string' && typeof p.context === 'string'
+    typeof p.notes === 'string' && typeof p.context === 'string' &&
+    validPhone && validEmail
   );
 }
 

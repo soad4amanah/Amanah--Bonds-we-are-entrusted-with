@@ -1,7 +1,9 @@
 import { type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
-import { Brain, Heart, Lock, MessageCircleHeart, RefreshCw, Feather } from 'lucide-react';
+import { Brain, Download, Heart, Lock, MessageCircleHeart, RefreshCw, Feather } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
+import { downloadAmanahExport } from '@/lib/backup';
 
 const PILLARS = [
   { label: 'Remember', icon: Brain },
@@ -20,6 +22,24 @@ export const TABS: Array<{ href: string; label: string; badge?: string }> = [
 
 export function Shell({ children }: { children: ReactNode }) {
   const [loc] = useLocation();
+  const { toast } = useToast();
+
+  const handleExportData = () => {
+    try {
+      const result = downloadAmanahExport();
+      toast({
+        title: `Exported ${result.filename}`,
+        description: `Bundled ${result.peopleCount} people, ${result.gratitudeCount} journal entries, intentions, and notes.`,
+      });
+    } catch (e) {
+      toast({
+        title: 'Could not export data',
+        description: e instanceof Error ? e.message : String(e),
+        variant: 'destructive',
+      });
+    }
+  };
+
   return (
     <div className="min-h-[100dvh] flex flex-col">
       <div
@@ -54,38 +74,50 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
 
         <nav aria-label="Sections" className="mt-7 -mx-5 px-5 sm:mx-0 sm:px-0 overflow-x-auto">
-          <ul className="flex gap-1 border-b border-border min-w-max">
-            {TABS.map((t) => {
-              const active = loc === t.href;
-              return (
-                <li key={t.href}>
-                  <Link
-                    href={t.href}
-                    aria-current={active ? 'page' : undefined}
-                    data-testid={`link-tab-${t.href.replace('/', '') || 'people'}`}
-                    className={cn(
-                      'relative flex items-center gap-2 px-3.5 py-2.5 text-sm transition-colors whitespace-nowrap rounded-t-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      active ? 'text-primary font-medium' : 'text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    {t.href === '/notes' && <Feather className="h-3.5 w-3.5" aria-hidden />}
-                    {t.label}
-                    {t.badge && (
-                      <span className="text-[10px] uppercase tracking-wider rounded-full bg-secondary px-1.5 py-0.5 text-muted-foreground">
-                        {t.badge}
-                      </span>
-                    )}
-                    <span
+          <div className="flex items-center justify-between gap-4 border-b border-border min-w-max">
+            <ul className="flex gap-1">
+              {TABS.map((t) => {
+                const active = loc === t.href;
+                return (
+                  <li key={t.href}>
+                    <Link
+                      href={t.href}
+                      aria-current={active ? 'page' : undefined}
+                      data-testid={`link-tab-${t.href.replace('/', '') || 'people'}`}
                       className={cn(
-                        'absolute left-2 right-2 -bottom-px h-0.5 rounded-full bg-accent origin-center transition-transform duration-300',
-                        active ? 'scale-x-100' : 'scale-x-0',
+                        'relative flex items-center gap-2 px-3.5 py-2.5 text-sm transition-colors whitespace-nowrap rounded-t-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        active ? 'text-primary font-medium' : 'text-muted-foreground hover:text-foreground',
                       )}
-                    />
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+                    >
+                      {t.href === '/notes' && <Feather className="h-3.5 w-3.5" aria-hidden />}
+                      {t.label}
+                      {t.badge && (
+                        <span className="text-[10px] uppercase tracking-wider rounded-full bg-secondary px-1.5 py-0.5 text-muted-foreground">
+                          {t.badge}
+                        </span>
+                      )}
+                      <span
+                        className={cn(
+                          'absolute left-2 right-2 -bottom-px h-0.5 rounded-full bg-accent origin-center transition-transform duration-300',
+                          active ? 'scale-x-100' : 'scale-x-0',
+                        )}
+                      />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+            <button
+              type="button"
+              onClick={handleExportData}
+              data-testid="button-export-data"
+              title="Download all Amanah data as a single dated JSON backup"
+              className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-card-border bg-card/80 px-3 py-1.5 text-xs font-medium text-foreground/85 hover:bg-secondary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Download className="h-3.5 w-3.5 text-accent" aria-hidden />
+              Export Data
+            </button>
+          </div>
         </nav>
       </header>
 

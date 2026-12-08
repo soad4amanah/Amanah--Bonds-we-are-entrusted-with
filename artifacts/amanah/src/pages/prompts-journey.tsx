@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
 import {
-  AlertTriangle, BookHeart, Brain, Check, CheckCircle2, Heart, MessageCircleHeart, MoonStar,
+  AlertTriangle, BookHeart, Brain, Check, Compass, Heart, MessageCircleHeart, MoonStar,
   NotebookPen, RefreshCw, Search, Sparkles, Sun, UserPlus, X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -11,9 +11,9 @@ import { isDue, lastContactLabel, type Person } from '@/lib/people';
 import { BRANCH_TINT } from '@/lib/tree-export';
 import { saveGratitudeDraft, type Pillar } from '@/lib/gratitude';
 import {
-  assignPersonToStep, emptyProgress, filterJourneySteps, loadPromptsProgress, PROMPTS_PROGRESS_KEY,
-  RAMADAN_JOURNEY_STEPS, removePersonFromStep, renderReflectionStarter, savePromptsProgress, setStepNote,
-  toggleProgressId, type ChallengeTrack, type JourneyStatusFilter, type PromptsProgress, type RamadanJourneyStep,
+  assignPersonToStep, emptyProgress, filterJourneySteps, getJourneySteps, loadPromptsProgress, PROMPTS_PROGRESS_KEY,
+  removePersonFromStep, renderReflectionStarter, savePromptsProgress, setStepNote,
+  toggleProgressId, type ChallengeTrack, type JourneyMode, type JourneyStatusFilter, type PromptsProgress, type RamadanJourneyStep,
 } from '@/lib/prompts';
 
 const PILLAR_ICON: Record<Pillar, typeof Heart> = {
@@ -42,17 +42,32 @@ export default function PromptsPage() {
   const [assignmentDialog, setAssignmentDialog] = useState<AssignmentDialogState | null>(null);
   const [peopleSearch, setPeopleSearch] = useState('');
 
+  const mode: JourneyMode = progress.journeyMode === 'year_round' ? 'year_round' : 'ramadan';
+  const isYearRound = mode === 'year_round';
+  const activeSteps = useMemo(() => getJourneySteps(mode), [mode]);
+
+  const setJourneyMode = (nextMode: JourneyMode) => {
+    if (loadError || nextMode === mode) return;
+    setProgress((prev) => ({ ...prev, journeyMode: nextMode }));
+    setTrackFilter('all');
+    setStatusFilter('all');
+  };
+
   useEffect(() => {
     const prevTitle = document.title;
     const desc = document.querySelector<HTMLMetaElement>('meta[name="description"]');
     const prevDesc = desc?.content;
-    document.title = 'Ramadan Bonds Journey · Amanah';
-    if (desc) desc.content = 'Live Ramadan intentionally through the Ramadan Bonds Journey across Deen and Dunya, with multiple people paired to each intention and private reflections saved in this browser.';
+    document.title = isYearRound ? 'Year-Round Bonds Journey · Amanah' : 'Ramadan Bonds Journey · Amanah';
+    if (desc) {
+      desc.content = isYearRound
+        ? 'Unhurried year-round intentions grounded in trust (amanah), gratitude, gentleness, and caring for family and neighbors—open to everyone, saved privately in this browser.'
+        : 'Live Ramadan intentionally through the Ramadan Bonds Journey across Deen and Dunya, with multiple people paired to each intention and private reflections saved in this browser.';
+    }
     return () => {
       document.title = prevTitle;
       if (desc && prevDesc !== undefined) desc.content = prevDesc;
     };
-  }, []);
+  }, [isYearRound]);
 
   useEffect(() => {
     if (loadError) return;
@@ -82,8 +97,8 @@ export default function PromptsPage() {
 
   const peopleById = useMemo(() => new Map(people.map((person) => [person.id, person])), [people]);
   const visibleSteps = useMemo(
-    () => filterJourneySteps(RAMADAN_JOURNEY_STEPS, { track: trackFilter, status: statusFilter }, progress.completedChallengeIds),
-    [trackFilter, statusFilter, progress.completedChallengeIds],
+    () => filterJourneySteps(activeSteps, { track: trackFilter, status: statusFilter }, progress.completedChallengeIds),
+    [activeSteps, trackFilter, statusFilter, progress.completedChallengeIds],
   );
   const peopleMatches = useMemo(() => {
     const q = peopleSearch.trim().toLocaleLowerCase();
@@ -101,12 +116,16 @@ export default function PromptsPage() {
       });
   }, [people, peopleSearch, assignmentDialog]);
 
-  const deenTotal = RAMADAN_JOURNEY_STEPS.filter((step) => step.track === 'deen').length;
-  const deenDone = RAMADAN_JOURNEY_STEPS.filter((step) => step.track === 'deen' && progress.completedChallengeIds.includes(step.id)).length;
-  const dunyaTotal = RAMADAN_JOURNEY_STEPS.filter((step) => step.track === 'dunya').length;
-  const dunyaDone = RAMADAN_JOURNEY_STEPS.filter((step) => step.track === 'dunya' && progress.completedChallengeIds.includes(step.id)).length;
+  const deenTotal = activeSteps.filter((step) => step.track === 'deen').length;
+  const deenDone = activeSteps.filter((step) => step.track === 'deen' && progress.completedChallengeIds.includes(step.id)).length;
+  const dunyaTotal = activeSteps.filter((step) => step.track === 'dunya').length;
+  const dunyaDone = activeSteps.filter((step) => step.track === 'dunya' && progress.completedChallengeIds.includes(step.id)).length;
   const totalDone = deenDone + dunyaDone;
-  const totalInProgress = RAMADAN_JOURNEY_STEPS.length - totalDone;
+  const totalInProgress = activeSteps.length - totalDone;
+
+  const trackLabels = isYearRound
+    ? { deen: 'Heart & Principles', deenShort: 'Principles', dunya: 'Everyday Care', dunyaShort: 'Everyday Care' }
+    : { deen: 'Deen: Heart & Kinship', deenShort: 'Deen', dunya: 'Dunya: Everyday Care', dunyaShort: 'Dunya' };
 
   const toggleJourneyStep = (step: RamadanJourneyStep) => {
     if (loadError) return;
@@ -116,7 +135,10 @@ export default function PromptsPage() {
       completedChallengeIds: toggleProgressId(prev.completedChallengeIds, step.id),
     }));
     if (willFulfill) {
-      toast({ title: 'Ramadan intention fulfilled', description: step.fulfilledMessage });
+      toast({
+        title: isYearRound ? 'Intention fulfilled' : 'Ramadan intention fulfilled',
+        description: step.fulfilledMessage,
+      });
     }
   };
 
@@ -168,26 +190,68 @@ export default function PromptsPage() {
 
   return (
     <div className="mt-6 space-y-6">
+      <div className="rise flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div
+          role="group"
+          aria-label="Journey mode"
+          className="inline-flex self-start rounded-full border border-card-border bg-card/90 p-1 shadow-[0_2px_10px_-6px_hsl(200_30%_17%/.25)]"
+        >
+          <button
+            type="button"
+            aria-pressed={!isYearRound}
+            data-testid="button-mode-ramadan"
+            onClick={() => setJourneyMode('ramadan')}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              !isYearRound ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <MoonStar className="h-3.5 w-3.5" aria-hidden />
+            Ramadan Mode
+          </button>
+          <button
+            type="button"
+            aria-pressed={isYearRound}
+            data-testid="button-mode-year-round"
+            onClick={() => setJourneyMode('year_round')}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              isYearRound ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <Compass className="h-3.5 w-3.5" aria-hidden />
+            Year-Round Mode
+          </button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {isYearRound
+            ? 'Core principles of amanah for every season—switch back to Ramadan Mode anytime.'
+            : 'Focused on Ramadan—switch to Year-Round Mode for the rest of the year.'}
+        </p>
+      </div>
+
       <header className="rise flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em] text-accent font-medium">
-            <MoonStar className="h-3.5 w-3.5" aria-hidden />
+            {isYearRound ? <Compass className="h-3.5 w-3.5" aria-hidden /> : <MoonStar className="h-3.5 w-3.5" aria-hidden />}
             Unhurried & self-paced
           </span>
-          <h2 className="font-display text-3xl sm:text-4xl font-medium tracking-tight mt-1">
-            Ramadan Bonds Journey: Deen & Dunya
+          <h2 className="font-display text-3xl sm:text-4xl font-medium tracking-tight mt-1" data-testid="heading-journey-mode">
+            {isYearRound ? 'Year-Round Bonds Journey: Living Amanah' : 'Ramadan Bonds Journey: Deen & Dunya'}
           </h2>
           <p className="text-muted-foreground mt-1 max-w-3xl leading-relaxed">
-            Fourteen calm intentions across Remember, Appreciate, Reconnect, and Express. Pair one intention with several people, jot a private reflection, and move at your own pace. Welcoming for Muslims and non-Muslims; these are personal ideas, not religious rulings or obligations.
+            {isYearRound
+              ? 'Twelve calm intentions grounded in core Islamic values—honoring trust (amanah), sincere gratitude, keeping one’s word, gentleness, and caring for family and neighbors. Open and welcoming for Muslims and non-Muslims alike, with zero streaks or rulings.'
+              : 'Fourteen calm intentions across Remember, Appreciate, Reconnect, and Express. Pair one intention with several people, jot a private reflection, and move at your own pace. Welcoming for Muslims and non-Muslims; these are personal ideas, not religious rulings or obligations.'}
           </p>
         </div>
         <div className="flex flex-wrap gap-2 text-xs shrink-0">
           <div className="rounded-2xl border border-card-border bg-card/80 px-3.5 py-2">
-            <span className="text-muted-foreground">Deen: Heart & Kinship</span>
+            <span className="text-muted-foreground">{trackLabels.deen}</span>
             <p className="font-medium text-foreground mt-0.5 tabular-nums" data-testid="text-deen-progress">{deenDone} of {deenTotal} fulfilled</p>
           </div>
           <div className="rounded-2xl border border-card-border bg-card/80 px-3.5 py-2">
-            <span className="text-muted-foreground">Dunya: Everyday Care</span>
+            <span className="text-muted-foreground">{trackLabels.dunya}</span>
             <p className="font-medium text-foreground mt-0.5 tabular-nums" data-testid="text-dunya-progress">{dunyaDone} of {dunyaTotal} fulfilled</p>
           </div>
         </div>
@@ -215,9 +279,9 @@ export default function PromptsPage() {
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           <div role="group" aria-label="Filter intentions by track" className="flex flex-wrap gap-2">
             {([
-              { id: 'all', label: `All intentions (${RAMADAN_JOURNEY_STEPS.length})`, icon: Sparkles },
-              { id: 'deen', label: `Deen: Heart & Kinship (${deenTotal})`, icon: MoonStar },
-              { id: 'dunya', label: `Dunya: Everyday Care (${dunyaTotal})`, icon: Sun },
+              { id: 'all', label: `All intentions (${activeSteps.length})`, icon: Sparkles },
+              { id: 'deen', label: `${trackLabels.deen} (${deenTotal})`, icon: isYearRound ? Compass : MoonStar },
+              { id: 'dunya', label: `${trackLabels.dunya} (${dunyaTotal})`, icon: Sun },
             ] as const).map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
@@ -279,7 +343,7 @@ export default function PromptsPage() {
           <ul className="grid grid-cols-1 md:grid-cols-2 gap-4" data-testid="list-ramadan-journey">
             {visibleSteps.map((step: RamadanJourneyStep) => {
               const done = progress.completedChallengeIds.includes(step.id);
-              const TrackIcon = step.track === 'deen' ? MoonStar : Sun;
+              const TrackIcon = step.track === 'deen' ? (isYearRound ? Compass : MoonStar) : Sun;
               const PillarIcon = PILLAR_ICON[step.pillar];
               const assignedIds = progress.assignedPeople[step.id] ?? [];
               const assigned = assignedIds.map((id) => peopleById.get(id)).filter((p): p is Person => !!p);
@@ -318,7 +382,7 @@ export default function PromptsPage() {
                           step.track === 'deen' ? 'bg-[hsl(186_30%_88%)] text-primary' : 'bg-[hsl(44_65%_88%)] text-[hsl(36_55%_26%)]',
                         )}>
                           <TrackIcon className="h-3 w-3" aria-hidden />
-                          {step.track === 'deen' ? 'Deen' : 'Dunya'}
+                          {step.track === 'deen' ? trackLabels.deenShort : trackLabels.dunyaShort}
                         </span>
                         <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-muted-foreground">
                           <PillarIcon className="h-3 w-3 text-accent" aria-hidden />

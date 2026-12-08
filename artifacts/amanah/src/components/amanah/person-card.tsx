@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Clock, MapPin, Pencil, Repeat, Trash2 } from 'lucide-react';
+import { Check, Clock, Mail, MapPin, Pencil, Phone, Repeat, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { daysUntil, isDue, isSoon, lastContactLabel, rhythmLabel, type Person } from '@/lib/people';
 
@@ -79,6 +79,12 @@ export function PersonCard({
       <dl className="mt-3.5 grid grid-cols-1 gap-1.5 text-sm text-muted-foreground">
         {person.context && (
           <div className="flex items-center gap-2"><MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden /><dt className="sr-only">Context</dt><dd className="truncate">{person.context}</dd></div>
+        )}
+        {person.phone && (
+          <div className="flex items-center gap-2"><Phone className="h-3.5 w-3.5 shrink-0" aria-hidden /><dt className="sr-only">Phone</dt><dd className="truncate" data-testid={`text-phone-${person.id}`}>{person.phone}</dd></div>
+        )}
+        {person.email && (
+          <div className="flex items-center gap-2"><Mail className="h-3.5 w-3.5 shrink-0" aria-hidden /><dt className="sr-only">Email</dt><dd className="truncate" data-testid={`text-email-${person.id}`}>{person.email}</dd></div>
         )}
         <div className="flex items-center gap-2"><Repeat className="h-3.5 w-3.5 shrink-0" aria-hidden /><dt className="sr-only">Rhythm</dt><dd>{rhythmLabel(person.freqDays)}</dd></div>
         <div className="flex items-center gap-2"><Clock className="h-3.5 w-3.5 shrink-0" aria-hidden /><dt className="sr-only">Last contact</dt><dd data-testid={`text-last-${person.id}`}>Last contact: {lastContactLabel(person.daysAgo)}</dd></div>

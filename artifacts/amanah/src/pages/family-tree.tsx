@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import {
-  AlertTriangle, CalendarClock, Check, ChevronRight, Download, Hand, Info, Maximize2, Minus, Pencil, Plus, Printer, RotateCcw, ShieldQuestion, Sparkles, UserRound, X,
+  AlertTriangle, CalendarClock, Check, ChevronRight, Download, Hand, Info, Mail, Maximize2, Minus, Pencil, Phone, Plus, Printer, RotateCcw, ShieldQuestion, Sparkles, UserRound, X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { usePeople } from '@/hooks/use-people';
@@ -571,6 +571,28 @@ function Inspector({ person, people, locked, aware, onSelect, onLog, onEdit }: {
         <p className="text-sm leading-relaxed">{person.notes || <span className="text-muted-foreground italic">Nothing noted yet.</span>}</p>
         {person.context && <p className="text-xs text-muted-foreground mt-1.5">{person.context}</p>}
       </section>
+
+      {(person.phone || person.email) && (
+        <section className="mt-4" data-testid="section-inspector-contact">
+          <h4 className="text-xs uppercase tracking-[0.14em] text-muted-foreground mb-1.5">Contact details</h4>
+          <dl className="space-y-1 text-sm text-foreground/90">
+            {person.phone && (
+              <div className="flex items-center gap-2">
+                <Phone className="h-3.5 w-3.5 text-muted-foreground shrink-0" aria-hidden />
+                <dt className="sr-only">Phone</dt>
+                <dd className="truncate" data-testid="text-inspector-phone">{person.phone}</dd>
+              </div>
+            )}
+            {person.email && (
+              <div className="flex items-center gap-2">
+                <Mail className="h-3.5 w-3.5 text-muted-foreground shrink-0" aria-hidden />
+                <dt className="sr-only">Email</dt>
+                <dd className="truncate" data-testid="text-inspector-email">{person.email}</dd>
+              </div>
+            )}
+          </dl>
+        </section>
+      )}
 
       <section className="mt-4">
         <h4 className="text-xs uppercase tracking-[0.14em] text-muted-foreground mb-2">Direct connections</h4>

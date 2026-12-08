@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Leaf, Plus, RotateCcw, Search, SearchX, Sun, UserPlus, X } from 'lucide-react';
+import { AlertTriangle, Leaf, Plus, RotateCcw, Search, SearchX, Sun, UserPlus, Users, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { usePeople } from '@/hooks/use-people';
+import { useToast } from '@/hooks/use-toast';
 import { isDue, isSoon, ROOT_ID, type Person } from '@/lib/people';
+import { type OutreachGroupId } from '@/lib/outreach';
 import { PersonCard } from '@/components/amanah/person-card';
 import { PersonDialog } from '@/components/amanah/person-dialog';
 import { ConfirmDialog } from '@/components/amanah/confirm-dialog';
+import { GroupOutreachDialog } from '@/components/amanah/group-outreach-dialog';
 
 const FILTERS = [
   { id: 'all', label: 'All', test: () => true },
@@ -19,10 +22,12 @@ const FILTERS = [
 type FilterId = (typeof FILTERS)[number]['id'];
 
 export default function PeoplePage() {
-  const { people, loadError, saveError, add, update, remove, logCheckIn, resetSample, retrySave } = usePeople();
+  const { people, loadError, saveError, add, update, remove, logCheckIn, logCheckInMany, resetSample, retrySave } = usePeople();
+  const { toast } = useToast();
   const [filter, setFilter] = useState<FilterId>('all');
   const [query, setQuery] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [outreachOpen, setOutreachOpen] = useState(false);
   const [editing, setEditing] = useState<Person | null>(null);
   const [removing, setRemoving] = useState<Person | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -37,9 +42,14 @@ export default function PeoplePage() {
     return people.filter(
       (p) =>
         f.test(p) &&
-        (!q || [p.name, p.branch, p.context, p.notes, ...p.roles].some((s) => s.toLowerCase().includes(q))),
+        (!q || [p.name, p.branch, p.context, p.notes, p.phone ?? '', p.email ?? '', ...p.roles].some((s) => s.toLowerCase().includes(q))),
     );
   }, [people, filter, query]);
+
+  const initialOutreachGroup: OutreachGroupId =
+    filter === 'friends' || filter === 'mentors' || filter === 'community' || filter === 'family'
+      ? filter
+      : 'family';
 
   const counts = useMemo(
     () => Object.fromEntries(FILTERS.map((f) => [f.id, people.filter(f.test).length])),
@@ -88,9 +98,12 @@ export default function PeoplePage() {
           ))}
         </nav>
 
-        <div className="flex lg:flex-col gap-2">
+        <div className="flex flex-wrap lg:flex-col gap-2">
           <button type="button" onClick={openAdd} disabled={locked} data-testid="button-add-person" className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-accent text-accent-foreground px-4 py-2.5 text-sm font-medium hover:bg-accent/90 transition active:scale-[0.97] disabled:opacity-50">
             <Plus className="h-4 w-4" aria-hidden /> Add Person
+          </button>
+          <button type="button" onClick={() => setOutreachOpen(true)} disabled={locked || people.length === 0} data-testid="button-group-outreach" className="flex-1 inline-flex items-center justify-center gap-2 rounded-full border border-primary/35 bg-primary/10 text-primary px-4 py-2.5 text-sm font-medium hover:bg-primary/15 transition active:scale-[0.97] disabled:opacity-50">
+            <Users className="h-4 w-4" aria-hidden /> Group Outreach
           </button>
           <button type="button" onClick={() => setConfirmReset(true)} data-testid="button-reset-sample" className="flex-1 inline-flex items-center justify-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm text-muted-foreground hover:text-foreground hover:bg-secondary transition">
             <RotateCcw className="h-4 w-4" aria-hidden /> Reset Sample Data
@@ -201,6 +214,19 @@ export default function PeoplePage() {
           setQuery('');
         }
       }} />
+      <GroupOutreachDialog
+        open={outreachOpen}
+        onOpenChange={setOutreachOpen}
+        people={people}
+        initialGroup={initialOutreachGroup}
+        onLogCheckIns={(ids, groupLabel) => {
+          logCheckInMany(ids);
+          toast({
+            title: `Logged check-in for ${ids.length} ${ids.length === 1 ? 'person' : 'people'}`,
+            description: `${groupLabel} check-ins updated for today.`,
+          });
+        }}
+      />
       <ConfirmDialog
         open={!!removing}
         onOpenChange={(o) => !o && setRemoving(null)}
