@@ -9,7 +9,7 @@ import PeoplePage from '@/pages/people';
 import NotesPage from '@/pages/notes';
 import FamilyTreePage from '@/pages/family-tree';
 import GratitudePage from '@/pages/gratitude';
-import PromptsPage from '@/pages/prompts';
+import PromptsPage from '@/pages/prompts-journey';
 import { Shell } from '@/components/amanah/shell';
 
 const queryClient = new QueryClient();

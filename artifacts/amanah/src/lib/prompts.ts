@@ -438,7 +438,7 @@ export const PROMPTS_PROGRESS_KEY = 'amanah.promptsProgress.v1';
 export interface PromptsProgress {
   completedPromptIds: string[];
   completedChallengeIds: string[];
-  assignedPeople: Record<string, string>;
+  assignedPeople: Record<string, string[]>;
   stepNotes: Record<string, string>;
 }
 
@@ -446,7 +446,7 @@ interface StoredProgress {
   version: 1;
   completedPromptIds: string[];
   completedChallengeIds: string[];
-  assignedPeople?: Record<string, string>;
+  assignedPeople?: Record<string, string | string[]>;
   stepNotes?: Record<string, string>;
 }
 
@@ -477,13 +477,19 @@ export function loadPromptsProgress(): ProgressLoadResult {
     ) {
       throw new Error('Unexpected prompts progress structure');
     }
-    const assignedPeople: Record<string, string> = {};
+    const assignedPeople: Record<string, string[]> = {};
     if (data.assignedPeople !== undefined) {
       if (typeof data.assignedPeople !== 'object' || data.assignedPeople === null || Array.isArray(data.assignedPeople)) {
         throw new Error('Unexpected assignedPeople structure');
       }
       for (const [k, v] of Object.entries(data.assignedPeople)) {
-        if (typeof v === 'string' && v.trim()) assignedPeople[k] = v;
+        // Older versions stored one person ID as a string; migrate it to a one-item list.
+        if (typeof v === 'string' && v.trim()) assignedPeople[k] = [v];
+        else if (Array.isArray(v) && v.every((personId) => typeof personId === 'string')) {
+          assignedPeople[k] = [...new Set(v.filter((personId) => personId.trim()))];
+        } else if (v !== undefined) {
+          throw new Error('Unexpected assigned people list');
+        }
       }
     }
     const stepNotes: Record<string, string> = {};
@@ -532,16 +538,25 @@ export function toggleProgressId(ids: string[], id: string): string[] {
 }
 
 export function assignPersonToStep(
-  assignedPeople: Record<string, string>,
+  assignedPeople: Record<string, string[]>,
   stepId: string,
-  personId: string | undefined,
-): Record<string, string> {
+  personId: string,
+): Record<string, string[]> {
   const next = { ...assignedPeople };
-  if (personId) {
-    next[stepId] = personId;
-  } else {
-    delete next[stepId];
-  }
+  const current = next[stepId] ?? [];
+  if (!current.includes(personId)) next[stepId] = [...current, personId];
+  return next;
+}
+
+export function removePersonFromStep(
+  assignedPeople: Record<string, string[]>,
+  stepId: string,
+  personId: string,
+): Record<string, string[]> {
+  const next = { ...assignedPeople };
+  const remaining = (next[stepId] ?? []).filter((id) => id !== personId);
+  if (remaining.length > 0) next[stepId] = remaining;
+  else delete next[stepId];
   return next;
 }
 
