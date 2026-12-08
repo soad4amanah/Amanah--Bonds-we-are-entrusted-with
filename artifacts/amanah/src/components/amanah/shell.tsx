@@ -1,9 +1,15 @@
-import { type ReactNode } from 'react';
+import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
-import { Brain, Download, Heart, Lock, MessageCircleHeart, RefreshCw, Feather } from 'lucide-react';
+import { Brain, Download, Heart, Lock, MessageCircleHeart, RefreshCw, Feather, Upload } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
-import { downloadAmanahExport } from '@/lib/backup';
+import {
+  applyAmanahImport,
+  downloadAmanahExport,
+  parseAmanahImport,
+  type ParsedAmanahImport,
+} from '@/lib/backup';
+import { ConfirmDialog } from '@/components/amanah/confirm-dialog';
 
 const PILLARS = [
   { label: 'Remember', icon: Brain },
@@ -23,6 +29,8 @@ export const TABS: Array<{ href: string; label: string; badge?: string }> = [
 export function Shell({ children }: { children: ReactNode }) {
   const [loc] = useLocation();
   const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [pendingImport, setPendingImport] = useState<{ filename: string; parsed: ParsedAmanahImport } | null>(null);
 
   const handleExportData = () => {
     try {
@@ -39,6 +47,67 @@ export function Shell({ children }: { children: ReactNode }) {
       });
     }
   };
+
+  const handleImportFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const result = parseAmanahImport(text);
+      if (!result.ok) {
+        toast({
+          title: 'Could not read backup file',
+          description: result.message,
+          variant: 'destructive',
+        });
+        return;
+      }
+      setPendingImport({ filename: file.name, parsed: result.data });
+    } catch {
+      toast({
+        title: 'Could not read backup file',
+        description: 'Something went wrong while opening that file. Please try choosing a .json backup exported from Amanah.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const confirmImport = () => {
+    if (!pendingImport) return;
+    try {
+      const { parsed, filename } = pendingImport;
+      applyAmanahImport(parsed);
+      setPendingImport(null);
+      toast({
+        title: `Imported ${filename}`,
+        description: `Restored ${parsed.summary.peopleCount} ${parsed.summary.peopleCount === 1 ? 'person' : 'people'}, ${parsed.summary.gratitudeCount} journal ${parsed.summary.gratitudeCount === 1 ? 'entry' : 'entries'}, and ${parsed.summary.fulfilledIntentions} fulfilled ${parsed.summary.fulfilledIntentions === 1 ? 'intention' : 'intentions'}. All views updated.`,
+      });
+    } catch (e) {
+      setPendingImport(null);
+      toast({
+        title: 'Could not save imported data',
+        description: e instanceof Error ? e.message : 'Browser storage could not be updated.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const importSummaryText = pendingImport
+    ? (() => {
+        const s = pendingImport.parsed.summary;
+        const parts = [
+          `${s.peopleCount} ${s.peopleCount === 1 ? 'person' : 'people'}`,
+          `${s.gratitudeCount} gratitude ${s.gratitudeCount === 1 ? 'entry' : 'entries'}`,
+          `${s.fulfilledIntentions} fulfilled ${s.fulfilledIntentions === 1 ? 'intention' : 'intentions'}`,
+        ];
+        if (s.reflectionsCount > 0) {
+          parts.push(`${s.reflectionsCount} private ${s.reflectionsCount === 1 ? 'reflection' : 'reflections'}`);
+        }
+        if (s.hasKickoffNotes) parts.push('Kickoff Notes');
+        return `Found ${parts.join(', ')} in ${pendingImport.filename}. Importing will replace all current Amanah data saved in this browser across every tab. This cannot be undone.`;
+      })()
+    : '';
 
   return (
     <div className="min-h-[100dvh] flex flex-col">
@@ -107,16 +176,37 @@ export function Shell({ children }: { children: ReactNode }) {
                 );
               })}
             </ul>
-            <button
-              type="button"
-              onClick={handleExportData}
-              data-testid="button-export-data"
-              title="Download all Amanah data as a single dated JSON backup"
-              className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-card-border bg-card/80 px-3 py-1.5 text-xs font-medium text-foreground/85 hover:bg-secondary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Download className="h-3.5 w-3.5 text-accent" aria-hidden />
-              Export Data
-            </button>
+            <div className="mb-1.5 flex items-center gap-1.5">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={handleImportFileChange}
+                data-testid="input-import-data"
+                className="sr-only"
+                aria-label="Choose an Amanah JSON backup file to import"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                data-testid="button-import-data"
+                title="Restore an Amanah JSON backup (replaces current browser data)"
+                className="inline-flex items-center gap-1.5 rounded-full border border-card-border bg-card/80 px-3 py-1.5 text-xs font-medium text-foreground/85 hover:bg-secondary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Upload className="h-3.5 w-3.5 text-primary" aria-hidden />
+                Import Data
+              </button>
+              <button
+                type="button"
+                onClick={handleExportData}
+                data-testid="button-export-data"
+                title="Download all Amanah data as a single dated JSON backup"
+                className="inline-flex items-center gap-1.5 rounded-full border border-card-border bg-card/80 px-3 py-1.5 text-xs font-medium text-foreground/85 hover:bg-secondary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Download className="h-3.5 w-3.5 text-accent" aria-hidden />
+                Export Data
+              </button>
+            </div>
           </div>
         </nav>
       </header>
@@ -125,6 +215,15 @@ export function Shell({ children }: { children: ReactNode }) {
       <footer className="text-center text-xs text-muted-foreground pb-6 px-4">
         Everything stays in this browser. No accounts, no sync, no tracking.
       </footer>
+
+      <ConfirmDialog
+        open={!!pendingImport}
+        onOpenChange={(open) => { if (!open) setPendingImport(null); }}
+        title="Import Data (Replace Current)?"
+        description={importSummaryText}
+        confirmLabel="Replace Current Data"
+        onConfirm={confirmImport}
+      />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { loadPeople, savePeople, seedPeople, PEOPLE_KEY, ROOT_ID, type Person } from '@/lib/people';
+import { AMANAH_DATA_IMPORTED_EVENT } from '@/lib/backup';
 
 export function usePeople() {
   const [initial] = useState(loadPeople);
@@ -40,8 +41,22 @@ export function usePeople() {
       setLoadError(null);
       setPeople(loaded.people);
     };
+    const reloadFromImport = () => {
+      const loaded = loadPeople();
+      if (loaded.status === 'corrupt') {
+        setLoadError(loaded.error);
+        return;
+      }
+      setLoadError(null);
+      setSaveError(null);
+      setPeople(loaded.people);
+    };
     window.addEventListener('storage', syncPeople);
-    return () => window.removeEventListener('storage', syncPeople);
+    window.addEventListener(AMANAH_DATA_IMPORTED_EVENT, reloadFromImport);
+    return () => {
+      window.removeEventListener('storage', syncPeople);
+      window.removeEventListener(AMANAH_DATA_IMPORTED_EVENT, reloadFromImport);
+    };
   }, [saveError]);
 
   const commit = useCallback(

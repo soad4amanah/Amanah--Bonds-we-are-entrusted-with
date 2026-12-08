@@ -10,6 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { isDue, lastContactLabel, type Person } from '@/lib/people';
 import { BRANCH_TINT } from '@/lib/tree-export';
 import { saveGratitudeDraft, type Pillar } from '@/lib/gratitude';
+import { AMANAH_DATA_IMPORTED_EVENT } from '@/lib/backup';
 import {
   assignPersonToStep, emptyProgress, filterJourneySteps, getJourneySteps, loadPromptsProgress, PROMPTS_PROGRESS_KEY,
   removePersonFromStep, renderReflectionStarter, savePromptsProgress, setStepNote,
@@ -91,8 +92,24 @@ export default function PromptsPage() {
       setLoadError(null);
       setProgress(loaded.progress);
     };
+    const onImported = () => {
+      const loaded = loadPromptsProgress();
+      if (loaded.status === 'corrupt') {
+        setLoadError(loaded.error);
+        return;
+      }
+      setLoadError(null);
+      setSaveError(null);
+      setProgress(loaded.progress);
+      setTrackFilter('all');
+      setStatusFilter('all');
+    };
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    window.addEventListener(AMANAH_DATA_IMPORTED_EVENT, onImported);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(AMANAH_DATA_IMPORTED_EVENT, onImported);
+    };
   }, [saveError]);
 
   const peopleById = useMemo(() => new Map(people.map((person) => [person.id, person])), [people]);

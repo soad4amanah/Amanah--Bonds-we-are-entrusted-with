@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Check, Feather } from 'lucide-react';
 import { NOTES_KEY } from '@/lib/people';
+import { AMANAH_DATA_IMPORTED_EVENT } from '@/lib/backup';
 
 function readNotes(): { text: string; error: string | null } {
   try {
@@ -34,6 +35,19 @@ export default function NotesPage() {
     }, 450);
     return () => window.clearTimeout(timer.current);
   }, [text]);
+
+  useEffect(() => {
+    const onImported = () => {
+      window.clearTimeout(timer.current);
+      dirty.current = false;
+      const fresh = readNotes();
+      setText(fresh.text);
+      setError(fresh.error);
+      setStatus(fresh.error ? 'error' : 'saved');
+    };
+    window.addEventListener(AMANAH_DATA_IMPORTED_EVENT, onImported);
+    return () => window.removeEventListener(AMANAH_DATA_IMPORTED_EVENT, onImported);
+  }, []);
 
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
 

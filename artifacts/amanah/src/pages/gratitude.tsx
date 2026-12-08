@@ -11,6 +11,7 @@ import {
   consumeGratitudeDraft, filterGratitude, formatReflectionDate, GRATITUDE_KEY, loadGratitude, newGratitudeId,
   PILLARS, saveGratitude, type GratitudeEntry, type Pillar,
 } from '@/lib/gratitude';
+import { AMANAH_DATA_IMPORTED_EVENT } from '@/lib/backup';
 import { PersonDialog } from '@/components/amanah/person-dialog';
 import { ConfirmDialog } from '@/components/amanah/confirm-dialog';
 
@@ -89,8 +90,22 @@ export default function GratitudePage() {
       setLoadError(null);
       setEntries(loaded.entries);
     };
+    const onImported = () => {
+      const loaded = loadGratitude();
+      if (loaded.status === 'corrupt') {
+        setLoadError(loaded.error);
+        return;
+      }
+      setLoadError(null);
+      setSaveError(null);
+      setEntries(loaded.entries);
+    };
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    window.addEventListener(AMANAH_DATA_IMPORTED_EVENT, onImported);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(AMANAH_DATA_IMPORTED_EVENT, onImported);
+    };
   }, [saveError]);
 
   useEffect(() => {

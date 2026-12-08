@@ -17,7 +17,13 @@ import {
   collectContactLists,
   membersInOutreachGroup,
 } from './outreach.ts';
-import { buildAmanahExport, exportFilename } from './backup.ts';
+import {
+  AMANAH_DATA_IMPORTED_EVENT,
+  applyAmanahImport,
+  buildAmanahExport,
+  exportFilename,
+  parseAmanahImport,
+} from './backup.ts';
 
 function mockStorage() {
   const store = new Map<string, string>();
@@ -131,4 +137,83 @@ test('year-round mode intentions are distinct, cover all pillars, and persist ac
   assert.equal(loaded.status, 'ok');
   if (loaded.status !== 'ok') return;
   assert.equal(loaded.progress.journeyMode, 'year_round');
+});
+
+test('import parses valid backups, normalizes missing optional fields, and replaces localStorage cleanly', () => {
+  mockStorage();
+  const minimalBackup = JSON.stringify({
+    app: 'Amanah',
+    schemaVersion: 1,
+    exportedAt: '2026-12-08T09:00:00.000Z',
+    data: {
+      people: [
+        { id: 'p-1', name: 'Aisha Karim', branch: 'Immediate Family', parentId: 'missing-parent', roles: ['Sister'] },
+      ],
+      gratitudeEntries: [
+        { text: 'Grateful for Aisha calling before dinner.', pillar: 'Appreciate', personId: 'p-1' },
+      ],
+      journeyProgress: {
+        completedChallengeIds: ['year-heart-amanah'],
+        assignedPeople: { 'year-heart-amanah': 'p-1' },
+        stepNotes: { 'year-heart-amanah': 'Send voice note on Sunday.' },
+        journeyMode: 'year_round',
+      },
+      kickoffNotes: 'Restored kickoff note.',
+      treeSettings: { userGender: 'female' },
+    },
+  });
+
+  const parsed = parseAmanahImport(minimalBackup);
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  assert.equal(parsed.data.summary.peopleCount, 1);
+  assert.equal(parsed.data.summary.gratitudeCount, 1);
+  assert.equal(parsed.data.summary.fulfilledIntentions, 1);
+  assert.equal(parsed.data.summary.reflectionsCount, 1);
+  assert.equal(parsed.data.summary.hasKickoffNotes, true);
+  assert.equal(parsed.data.people[0].parentId, 'you'); // broken parent repaired
+  assert.equal(parsed.data.people[0].freqDays, 14); // defaulted safely
+  assert.deepEqual(parsed.data.journeyProgress.assignedPeople['year-heart-amanah'], ['p-1']);
+
+  let eventFired = false;
+  const prevWindow = (globalThis as unknown as { window?: unknown }).window;
+  (globalThis as unknown as { window: { dispatchEvent: (e: Event) => boolean } }).window = {
+    dispatchEvent: (e: Event) => {
+      if (e.type === AMANAH_DATA_IMPORTED_EVENT) eventFired = true;
+      return true;
+    },
+  };
+  try {
+    applyAmanahImport(parsed.data);
+  } finally {
+    (globalThis as unknown as { window?: unknown }).window = prevWindow;
+  }
+
+  assert.equal(eventFired, true);
+  const reloadedPeople = loadPeople();
+  assert.equal(reloadedPeople.status, 'ok');
+  if (reloadedPeople.status === 'ok') {
+    assert.equal(reloadedPeople.people.length, 1);
+    assert.equal(reloadedPeople.people[0].name, 'Aisha Karim');
+  }
+  assert.equal(localStorage.getItem(NOTES_KEY), 'Restored kickoff note.');
+  const reloadedProgress = loadPromptsProgress();
+  assert.equal(reloadedProgress.status, 'ok');
+  if (reloadedProgress.status === 'ok') {
+    assert.equal(reloadedProgress.progress.journeyMode, 'year_round');
+  }
+});
+
+test('import rejects invalid, corrupted, or foreign JSON with friendly messages', () => {
+  const empty = parseAmanahImport('   ');
+  assert.equal(empty.ok, false);
+
+  const broken = parseAmanahImport('{not valid json');
+  assert.equal(broken.ok, false);
+
+  const foreign = parseAmanahImport(JSON.stringify({ app: 'OtherApp', data: { people: [] } }));
+  assert.equal(foreign.ok, false);
+
+  const damagedPeople = parseAmanahImport(JSON.stringify({ app: 'Amanah', data: { people: [{ name: '' }] } }));
+  assert.equal(damagedPeople.ok, false);
 });

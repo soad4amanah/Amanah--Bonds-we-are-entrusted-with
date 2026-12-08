@@ -12,6 +12,7 @@ import {
 } from '@/lib/family-tree';
 import { getMahramAwareness, type AwarenessResult, type UserGender } from '@/lib/mahram';
 import { BRANCH_TINT, exportTreePng, printTree } from '@/lib/tree-export';
+import { AMANAH_DATA_IMPORTED_EVENT } from '@/lib/backup';
 import { PersonDialog } from '@/components/amanah/person-dialog';
 import { ConfirmDialog } from '@/components/amanah/confirm-dialog';
 
@@ -87,6 +88,18 @@ export default function FamilyTreePage() {
       return first?.person?.id ?? ROOT_ID;
     });
   }, [filter, byId, matches, layout]);
+
+  useEffect(() => {
+    const onImported = () => {
+      const nextGender = loadGender();
+      setUserGender(nextGender);
+      if (!nextGender) setMahramOn(false);
+      setSettingsError(null);
+      setSelectedId(ROOT_ID);
+    };
+    window.addEventListener(AMANAH_DATA_IMPORTED_EVENT, onImported);
+    return () => window.removeEventListener(AMANAH_DATA_IMPORTED_EVENT, onImported);
+  }, []);
 
   const selected = selectedId === ROOT_ID ? null : byId.get(selectedId) ?? null;
   const editing = editingId ? byId.get(editingId) ?? null : null;
