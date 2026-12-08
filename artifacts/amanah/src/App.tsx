@@ -1,7 +1,6 @@
 import { type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
-import { NotebookPen, MessagesSquare } from 'lucide-react';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -9,17 +8,11 @@ import NotFound from '@/pages/not-found';
 import PeoplePage from '@/pages/people';
 import NotesPage from '@/pages/notes';
 import FamilyTreePage from '@/pages/family-tree';
-import { Placeholder } from '@/pages/placeholder';
+import GratitudePage from '@/pages/gratitude';
+import PromptsPage from '@/pages/prompts';
 import { Shell } from '@/components/amanah/shell';
 
 const queryClient = new QueryClient();
-
-const Gratitude = () => (
-  <Placeholder title="Gratitude Journal" day="Day 4" icon={NotebookPen} line="A quiet place to note what you appreciate about the people you love." />
-);
-const Prompts = () => (
-  <Placeholder title="Connection Prompts" day="Day 4" icon={MessagesSquare} line="Gentle ideas for what to say when you don't know where to begin." />
-);
 
 function Router() {
   return (
@@ -28,8 +21,8 @@ function Router() {
         <Switch>
           <Route path="/" component={PeoplePage} />
           <Route path="/family-tree" component={FamilyTreePage} />
-          <Route path="/gratitude" component={Gratitude} />
-          <Route path="/prompts" component={Prompts} />
+          <Route path="/gratitude" component={GratitudePage} />
+          <Route path="/prompts" component={PromptsPage} />
           <Route path="/notes" component={NotesPage} />
           <Route component={NotFound} />
         </Switch>

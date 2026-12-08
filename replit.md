@@ -33,14 +33,14 @@ _Populate as you build — short repo map plus pointers to the source-of-truth f
 
 ## Product
 
-My People & Check-ins provides local people management, check-in rhythms, and sample-data reset; Kickoff Notes is a local scratchpad. Family Tree is interactive and reuses the same people, with category filters, bond inspection, optional Mahram awareness, pan/zoom, and clean PNG/print export. Gratitude Journal and Connection Prompts remain Day 4 placeholders.
+My People & Check-ins provides local people management, check-in rhythms, and sample-data reset; Kickoff Notes is a local scratchpad. Family Tree is interactive and reuses the same people, with category filters, bond inspection, optional Mahram awareness, pan/zoom, and clean PNG/print export. Gratitude Journal stores private local reflections optionally linked to people or pillars with quick check-in/details actions. Connection Prompts provides pillar/circle-filtered prompts, gentle prompt shuffle, gratitude/check-in handoffs, and a self-paced Pre-Ramadan Challenge across Deen and Dunya.
 
 ## User preferences
 
 - Warm, calm, inclusive, and respectful for Muslims and non-Muslims.
 - Private by default; no guilt-based notifications, relationship rankings, or religious-performance scores.
 - Islamic notes or Mahram/family-tie references must be optional, clear, and never presented as definitive rulings or fatwas.
-- Keep the Day 1 flows working and synced with the interactive Family Tree. Do not implement the remaining Day 4 placeholders without a request.
+- Keep all views (My People & Check-ins, Family Tree, Gratitude Journal, Connection Prompts & Pre-Ramadan Challenge, and Kickoff Notes) synced on the unified localStorage people store.
 
 ## Gotchas
 

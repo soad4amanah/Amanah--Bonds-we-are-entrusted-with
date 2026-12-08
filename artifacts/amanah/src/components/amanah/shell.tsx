@@ -10,11 +10,11 @@ const PILLARS = [
   { label: 'Express', icon: MessageCircleHeart },
 ];
 
-export const TABS = [
+export const TABS: Array<{ href: string; label: string; badge?: string }> = [
   { href: '/', label: 'My People & Check-ins' },
   { href: '/family-tree', label: 'Family Tree' },
-  { href: '/gratitude', label: 'Gratitude Journal', badge: 'Day 4' },
-  { href: '/prompts', label: 'Connection Prompts', badge: 'Day 4' },
+  { href: '/gratitude', label: 'Gratitude Journal' },
+  { href: '/prompts', label: 'Connection Prompts' },
   { href: '/notes', label: 'Kickoff Notes' },
 ];
 
