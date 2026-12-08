@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
 import {
-  AlertTriangle, BookHeart, Brain, Check, CheckCircle2, Circle, Copy, Heart, MessageCircleHeart, MoonStar,
-  RefreshCw, Search, Shuffle, Sparkles, Sun, UserCheck, UserPlus, X,
+  AlertTriangle, BookHeart, Brain, Check, CheckCircle2, ChevronDown, ChevronUp, Circle, Copy, Heart,
+  MessageCircleHeart, MoonStar, NotebookPen, RefreshCw, Search, Shuffle, Sparkles, Sun, UserCheck, UserPlus, X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { usePeople } from '@/hooks/use-people';
@@ -11,10 +11,11 @@ import { BRANCHES, daysUntil, isDue, isSoon, lastContactLabel, type Branch, type
 import { BRANCH_TINT } from '@/lib/tree-export';
 import { PILLARS, saveGratitudeDraft, type Pillar } from '@/lib/gratitude';
 import {
-  assignPersonToStep, CONNECTION_PROMPTS, emptyProgress, filterPrompts, firstNameOf, loadPromptsProgress,
-  pickRamadanAmanah, PROMPTS_PROGRESS_KEY, RAMADAN_AMANAHS, RAMADAN_JOURNEY_STEPS, renderMessageStarter,
-  renderReflectionStarter, savePromptsProgress, suggestPeopleForCircles, toggleProgressId,
-  type ChallengeTrack, type ConnectionPrompt, type PromptsProgress, type RamadanJourneyStep,
+  assignPersonToStep, CONNECTION_PROMPTS, emptyProgress, filterJourneySteps, filterPrompts, firstNameOf,
+  loadPromptsProgress, pickRamadanAmanah, PROMPTS_PROGRESS_KEY, RAMADAN_AMANAHS, RAMADAN_JOURNEY_STEPS,
+  renderMessageStarter, renderReflectionStarter, savePromptsProgress, setStepNote, suggestPeopleForCircles,
+  toggleProgressId, type ChallengeTrack, type ConnectionPrompt, type JourneyStatusFilter, type PromptsProgress,
+  type RamadanJourneyStep,
 } from '@/lib/prompts';
 
 const PILLAR_ICON: Record<Pillar, typeof Heart> = {
@@ -28,7 +29,6 @@ interface PickerModalState {
   heading: string;
   subtitle: string;
   circles: Branch[];
-  actionLabel: string;
   onSelect: (person: Person) => void;
 }
 
@@ -45,7 +45,7 @@ async function copyText(value: string): Promise<boolean> {
       return true;
     }
   } catch {
-    // fall through to textarea fallback
+    // fall through
   }
   try {
     const el = document.createElement('textarea');
@@ -68,30 +68,34 @@ export default function PromptsPage() {
   const { toast } = useToast();
   const [, navigate] = useLocation();
 
-  // Persisted progress (prompt checkmarks, journey fulfillment, per-intention assigned person)
+  // Persisted progress (journey fulfillment, assigned people, private intention notes, prompt checkmarks)
   const [initial] = useState(loadPromptsProgress);
   const [progress, setProgress] = useState<PromptsProgress>(initial.status === 'ok' ? initial.progress : emptyProgress());
   const [loadError, setLoadError] = useState<string | null>(initial.status === 'corrupt' ? initial.error : null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  // Today's Ramadan Amanah spotlight pairing
+  // Today's Ramadan Amanah spotlight pairing (compact, calm card above the Journey)
   const [spotlightSelection, setSpotlightSelection] = useState<{ amanahId: string; personId: string | null }>(() => {
     const picked = pickRamadanAmanah(people);
     return { amanahId: picked.amanah.id, personId: picked.person?.id ?? null };
   });
   const [spotlightCustomMessage, setSpotlightCustomMessage] = useState<string | null>(null);
+  const [spotlightMessageOpen, setSpotlightMessageOpen] = useState(false);
 
-  // Per-prompt selected person & custom message overrides
+  // Ramadan Bonds Journey filters & open private note editors
+  const [trackFilter, setTrackFilter] = useState<ChallengeTrack | 'all'>('all');
+  const [statusFilter, setStatusFilter] = useState<JourneyStatusFilter>('all');
+  const [openNoteIds, setOpenNoteIds] = useState<Record<string, boolean>>({});
+
+  // Collapsible secondary section: Connection Prompts & Warm Message Starters
+  const [promptsOpen, setPromptsOpen] = useState(false);
+  const [pillarFilter, setPillarFilter] = useState<Pillar | 'All'>('All');
+  const [circleFilter, setCircleFilter] = useState<Branch | 'All'>('All');
   const [promptPersonIds, setPromptPersonIds] = useState<Record<string, string>>({});
   const [promptCustomMessages, setPromptCustomMessages] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Filters
-  const [pillarFilter, setPillarFilter] = useState<Pillar | 'All'>('All');
-  const [circleFilter, setCircleFilter] = useState<Branch | 'All'>('All');
-  const [trackFilter, setTrackFilter] = useState<ChallengeTrack | 'all'>('all');
-
-  // Lightweight searchable person picker modal (reused for spotlight switch, prompt person pick, journey assign, and check-in)
+  // Shared searchable person picker modal
   const [pickerModal, setPickerModal] = useState<PickerModalState | null>(null);
   const [pickerQuery, setPickerQuery] = useState('');
 
@@ -99,8 +103,8 @@ export default function PromptsPage() {
     const prevTitle = document.title;
     const desc = document.querySelector<HTMLMetaElement>('meta[name="description"]');
     const prevDesc = desc?.content;
-    document.title = 'Ramadan Connection Prompts · Amanah';
-    if (desc) desc.content = 'Live Ramadan intentionally around your real circle with Today’s Ramadan Amanah, ready-to-send warm message starters, and the self-paced Ramadan Bonds Journey across Deen and Dunya.';
+    document.title = 'Ramadan Bonds Journey · Amanah';
+    if (desc) desc.content = 'Live Ramadan intentionally through the Ramadan Bonds Journey across Deen and Dunya, paired with your real circle, private intention notes, and gentle message starters.';
     return () => {
       document.title = prevTitle;
       if (desc && prevDesc !== undefined) desc.content = prevDesc;
@@ -156,20 +160,22 @@ export default function PromptsPage() {
     setSpotlightCustomMessage(null);
   };
 
+  const visibleSteps = useMemo(
+    () => filterJourneySteps(RAMADAN_JOURNEY_STEPS, { track: trackFilter, status: statusFilter }, progress.completedChallengeIds),
+    [trackFilter, statusFilter, progress.completedChallengeIds],
+  );
+
   const filteredPrompts = useMemo(
     () => filterPrompts(CONNECTION_PROMPTS, { pillar: pillarFilter, circle: circleFilter }),
     [pillarFilter, circleFilter],
   );
 
-  const visibleSteps = useMemo(
-    () => (trackFilter === 'all' ? RAMADAN_JOURNEY_STEPS : RAMADAN_JOURNEY_STEPS.filter((s) => s.track === trackFilter)),
-    [trackFilter],
-  );
-
-  const deenDone = RAMADAN_JOURNEY_STEPS.filter((s) => s.track === 'deen' && progress.completedChallengeIds.includes(s.id)).length;
   const deenTotal = RAMADAN_JOURNEY_STEPS.filter((s) => s.track === 'deen').length;
-  const dunyaDone = RAMADAN_JOURNEY_STEPS.filter((s) => s.track === 'dunya' && progress.completedChallengeIds.includes(s.id)).length;
+  const deenDone = RAMADAN_JOURNEY_STEPS.filter((s) => s.track === 'deen' && progress.completedChallengeIds.includes(s.id)).length;
   const dunyaTotal = RAMADAN_JOURNEY_STEPS.filter((s) => s.track === 'dunya').length;
+  const dunyaDone = RAMADAN_JOURNEY_STEPS.filter((s) => s.track === 'dunya' && progress.completedChallengeIds.includes(s.id)).length;
+  const totalDone = deenDone + dunyaDone;
+  const totalInProgress = RAMADAN_JOURNEY_STEPS.length - totalDone;
 
   const togglePromptDone = (id: string) => {
     if (loadError) return;
@@ -199,9 +205,17 @@ export default function PromptsPage() {
     }));
   };
 
-  const openAsGratitude = (starterTemplate: string, pillar: Pillar, promptId: string, person?: Person | null) => {
+  const updateStepNote = (stepId: string, note: string) => {
+    if (loadError) return;
+    setProgress((prev) => ({
+      ...prev,
+      stepNotes: setStepNote(prev.stepNotes, stepId, note),
+    }));
+  };
+
+  const openAsGratitude = (textValue: string, pillar: Pillar, promptId: string, person?: Person | null) => {
     saveGratitudeDraft({
-      text: renderReflectionStarter(starterTemplate, person),
+      text: textValue,
       pillar,
       personId: person?.id,
       promptId,
@@ -216,7 +230,7 @@ export default function PromptsPage() {
       toast({ title: 'Message copied', description: 'Ready to paste and send whenever you like.' });
       window.setTimeout(() => setCopiedId((curr) => (curr === key ? null : curr)), 2200);
     } else {
-      toast({ title: 'Could not copy automatically', description: 'You can select the text in the box and copy it manually.' });
+      toast({ title: 'Could not copy automatically', description: 'You can select the text and copy it manually.' });
     }
   };
 
@@ -253,27 +267,32 @@ export default function PromptsPage() {
   const spotlightStatus = spotlightPerson ? statusPill(spotlightPerson) : null;
 
   return (
-    <div className="mt-6 space-y-10">
-      {/* Header */}
+    <div className="mt-6 space-y-8">
+      {/* Page Header */}
       <div className="rise flex flex-col md:flex-row md:items-end md:justify-between gap-4">
         <div>
           <h2 className="font-display text-3xl sm:text-4xl font-medium tracking-tight flex items-center gap-2.5">
             <MoonStar className="h-7 w-7 text-accent shrink-0" aria-hidden />
-            Ramadan Connection Prompts
+            Ramadan Bonds Journey
           </h2>
           <p className="text-muted-foreground mt-1 max-w-2xl">
-            Live Ramadan intentionally around your real circle—paired with warm, ready-to-send message starters and an unhurried Deen & Dunya journey.
+            Live Ramadan intentionally across Deen and Dunya—tending the people entrusted to you at an unhurried, personal pace.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={rotateSpotlight}
-          data-testid="button-pick-gentle-prompt"
-          className="self-start md:self-auto inline-flex items-center gap-2 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-medium hover:bg-primary/90 active:scale-[0.98] transition"
-        >
-          <Shuffle className="h-4 w-4" aria-hidden />
-          New Ramadan Amanah
-        </button>
+        <div className="flex flex-wrap gap-2 text-xs shrink-0">
+          <div className="rounded-2xl border border-card-border bg-card/80 px-3.5 py-2">
+            <span className="text-muted-foreground">Deen: Heart & Kinship</span>
+            <p className="font-medium text-foreground mt-0.5 tabular-nums" data-testid="text-deen-progress">
+              {deenDone} of {deenTotal} fulfilled
+            </p>
+          </div>
+          <div className="rounded-2xl border border-card-border bg-card/80 px-3.5 py-2">
+            <span className="text-muted-foreground">Dunya: Everyday Care</span>
+            <p className="font-medium text-foreground mt-0.5 tabular-nums" data-testid="text-dunya-progress">
+              {dunyaDone} of {dunyaTotal} fulfilled
+            </p>
+          </div>
+        </div>
       </div>
 
       {loadError && (
@@ -290,11 +309,11 @@ export default function PromptsPage() {
         </div>
       )}
 
-      {/* 1. Today's Ramadan Amanah Spotlight Card */}
+      {/* Compact Spotlight: Today's Ramadan Amanah */}
       <section
         aria-label="Today's Ramadan Amanah"
         data-testid="card-ramadan-amanah"
-        className="rise rounded-3xl border border-card-border bg-[linear-gradient(135deg,hsl(40_78%_98%),hsl(35_55%_94%))] p-6 sm:p-7 shadow-[0_16px_38px_-24px_hsl(200_30%_17%/.45)] space-y-5"
+        className="rise rounded-3xl border border-card-border bg-[linear-gradient(135deg,hsl(40_78%_98%),hsl(35_55%_94%))] p-5 sm:p-6 shadow-[0_12px_30px_-22px_hsl(200_30%_17%/.42)] space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -307,23 +326,22 @@ export default function PromptsPage() {
               {spotlightAmanah.pillar}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {people.length > 1 && (
               <button
                 type="button"
                 data-testid="button-spotlight-switch-person"
                 onClick={() => setPickerModal({
-                  heading: 'Pair this Ramadan Amanah with someone',
+                  heading: 'Pair Today’s Ramadan Amanah with someone',
                   subtitle: spotlightAmanah.title,
                   circles: spotlightAmanah.circles,
-                  actionLabel: 'Pair',
                   onSelect: (person) => {
                     setSpotlightSelection((prev) => ({ ...prev, personId: person.id }));
                     setSpotlightCustomMessage(null);
                     closePicker();
                   },
                 })}
-                className="inline-flex items-center gap-1.5 rounded-full border border-card-border bg-card/85 px-3 py-1 text-xs hover:bg-secondary transition"
+                className="inline-flex items-center gap-1 rounded-full border border-card-border bg-card/85 px-2.5 py-1 text-xs hover:bg-secondary transition"
               >
                 <UserPlus className="h-3 w-3" aria-hidden />
                 Switch person
@@ -333,7 +351,7 @@ export default function PromptsPage() {
               type="button"
               onClick={rotateSpotlight}
               data-testid="button-shuffle-spotlight"
-              className="inline-flex items-center gap-1.5 rounded-full border border-card-border bg-card/85 px-3 py-1 text-xs hover:bg-secondary transition"
+              className="inline-flex items-center gap-1 rounded-full border border-card-border bg-card/85 px-2.5 py-1 text-xs hover:bg-secondary transition"
             >
               <Shuffle className="h-3 w-3" aria-hidden />
               Another pairing
@@ -341,350 +359,402 @@ export default function PromptsPage() {
           </div>
         </div>
 
-        {/* Paired person pill */}
-        {spotlightPerson && spotlightTint && spotlightStatus ? (
-          <div
-            data-testid="spotlight-paired-person"
-            className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-card-border/80 bg-card/80 px-4 py-3"
-          >
-            <span className="text-xs text-muted-foreground">Paired with</span>
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium"
-              style={{ borderColor: spotlightTint.edge, background: spotlightTint.fill, color: spotlightTint.ink }}
-            >
-              {spotlightPerson.name}
-            </span>
-            <span className="text-xs text-muted-foreground">
-              {spotlightPerson.roles.slice(0, 2).join(' · ') || spotlightPerson.branch}
-            </span>
-            <span className={cn('text-[10px] uppercase tracking-wider rounded-full px-2 py-0.5', spotlightStatus.cls)}>
-              {spotlightStatus.short}
-            </span>
-            <span className="text-xs text-muted-foreground sm:ml-auto">
-              Last checked in: {lastContactLabel(spotlightPerson.daysAgo)}
-            </span>
-          </div>
-        ) : (
-          <p className="text-xs text-muted-foreground rounded-2xl border border-dashed border-card-border bg-card/50 px-4 py-2.5">
-            Add someone in My People & Check-ins anytime to pair Ramadan intentions directly with your circle.
-          </p>
-        )}
-
-        <div>
-          <h3 className="font-display text-2xl sm:text-3xl font-medium leading-snug" data-testid="text-featured-prompt-title">
-            {spotlightAmanah.title}
-          </h3>
-          <p className="text-base sm:text-lg text-foreground/90 mt-2 max-w-3xl leading-relaxed">
-            {spotlightAmanah.prompt}
-          </p>
-          <p className="text-xs text-muted-foreground mt-2">{spotlightAmanah.tip}</p>
-        </div>
-
-        {/* Customizable warm message starter */}
-        <div className="rounded-2xl border border-card-border/90 bg-card/90 p-4 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor="spotlight-message-starter" className="text-xs font-medium text-muted-foreground">
-              Warm message starter{spotlightPerson ? ` for ${firstNameOf(spotlightPerson)}` : ''} (editable)
-            </label>
-            <button
-              type="button"
-              data-testid="button-copy-spotlight-message"
-              onClick={() => handleCopyMessage('spotlight', spotlightMessage)}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition',
-                copiedId === 'spotlight'
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border bg-background hover:bg-secondary',
-              )}
-            >
-              {copiedId === 'spotlight' ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
-              {copiedId === 'spotlight' ? 'Copied' : 'Copy Message'}
-            </button>
-          </div>
-          <textarea
-            id="spotlight-message-starter"
-            data-testid="input-spotlight-message"
-            rows={2}
-            value={spotlightMessage}
-            onChange={(e) => setSpotlightCustomMessage(e.target.value)}
-            className="w-full rounded-xl border border-input/80 bg-background/70 px-3.5 py-2.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-ring/40 resize-y"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            disabled={!!peopleLoadError || people.length === 0}
-            data-testid="button-featured-log-checkin"
-            onClick={() => {
-              if (spotlightPerson) {
-                handleLogCheckInForPerson(spotlightPerson, 'Logged from Today’s Ramadan Amanah.');
-              } else {
-                setPickerModal({
-                  heading: 'Log a Ramadan check-in',
-                  subtitle: spotlightAmanah.title,
-                  circles: spotlightAmanah.circles,
-                  actionLabel: 'Log Check-in',
-                  onSelect: (person) => {
-                    handleLogCheckInForPerson(person, 'Logged from Today’s Ramadan Amanah.');
-                    closePicker();
-                  },
-                });
-              }
-            }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-medium hover:bg-primary/90 transition disabled:opacity-50"
-          >
-            <UserCheck className="h-4 w-4" aria-hidden />
-            {spotlightPerson ? `Log Check-in for ${firstNameOf(spotlightPerson)}` : 'Log Check-in'}
-          </button>
-          <button
-            type="button"
-            data-testid="button-featured-use-gratitude"
-            onClick={() => openAsGratitude(spotlightAmanah.reflectionStarter, spotlightAmanah.pillar, spotlightAmanah.id, spotlightPerson)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-sm hover:bg-secondary transition"
-          >
-            <BookHeart className="h-4 w-4 text-accent" aria-hidden />
-            Save to Gratitude Journal
-          </button>
-        </div>
-      </section>
-
-      {/* 2. Personalized Ramadan Connection Prompts */}
-      <section aria-label="Browse Ramadan connection prompts" className="space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div>
-            <h3 className="font-display text-2xl font-medium">Connection Prompts & Warm Message Starters</h3>
-            <p className="text-sm text-muted-foreground">
-              Each prompt connects to real people from your circle with a customizable message you can copy and send right away.
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5 min-w-0 flex-1">
+            {spotlightPerson && spotlightTint && spotlightStatus && (
+              <div data-testid="spotlight-paired-person" className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-muted-foreground">With</span>
+                <span
+                  className="inline-flex items-center rounded-full border px-2.5 py-0.5 font-medium"
+                  style={{ borderColor: spotlightTint.edge, background: spotlightTint.fill, color: spotlightTint.ink }}
+                >
+                  {spotlightPerson.name}
+                </span>
+                <span className="text-muted-foreground">{spotlightPerson.roles[0] || spotlightPerson.branch}</span>
+                <span className={cn('text-[10px] uppercase tracking-wider rounded-full px-2 py-0.5', spotlightStatus.cls)}>
+                  {spotlightStatus.short}
+                </span>
+                <span className="text-muted-foreground">· {lastContactLabel(spotlightPerson.daysAgo)}</span>
+              </div>
+            )}
+            <h3 className="font-display text-xl sm:text-2xl font-medium leading-snug" data-testid="text-featured-prompt-title">
+              {spotlightAmanah.title}
+            </h3>
+            <p className="text-sm text-foreground/85 max-w-2xl leading-relaxed">
+              {spotlightAmanah.prompt}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Filter prompts by relationship circle"
-              data-testid="select-prompt-circle"
-              value={circleFilter}
-              onChange={(e) => setCircleFilter(e.target.value as Branch | 'All')}
-              className="rounded-full border border-card-border bg-card/85 px-3.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={!!peopleLoadError || people.length === 0}
+              data-testid="button-featured-log-checkin"
+              onClick={() => {
+                if (spotlightPerson) {
+                  handleLogCheckInForPerson(spotlightPerson, 'Logged from Today’s Ramadan Amanah.');
+                } else {
+                  setPickerModal({
+                    heading: 'Log a Ramadan check-in',
+                    subtitle: spotlightAmanah.title,
+                    circles: spotlightAmanah.circles,
+                    onSelect: (person) => {
+                      handleLogCheckInForPerson(person, 'Logged from Today’s Ramadan Amanah.');
+                      closePicker();
+                    },
+                  });
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs sm:text-sm font-medium hover:bg-primary/90 transition disabled:opacity-50"
             >
-              <option value="All">All circles</option>
-              {BRANCHES.map((b) => (
-                <option key={b} value={b}>{b}</option>
-              ))}
-            </select>
+              <UserCheck className="h-4 w-4" aria-hidden />
+              {spotlightPerson ? `Log Check-in (${firstNameOf(spotlightPerson)})` : 'Log Check-in'}
+            </button>
+            <button
+              type="button"
+              data-testid="button-featured-use-gratitude"
+              onClick={() => openAsGratitude(
+                renderReflectionStarter(spotlightAmanah.reflectionStarter, spotlightPerson),
+                spotlightAmanah.pillar,
+                spotlightAmanah.id,
+                spotlightPerson,
+              )}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2 text-xs sm:text-sm hover:bg-secondary transition"
+            >
+              <BookHeart className="h-4 w-4 text-accent" aria-hidden />
+              Save to Gratitude Journal
+            </button>
+            <button
+              type="button"
+              aria-expanded={spotlightMessageOpen}
+              data-testid="button-toggle-spotlight-message"
+              onClick={() => setSpotlightMessageOpen((o) => !o)}
+              className="inline-flex items-center gap-1 rounded-full border border-card-border bg-card/80 px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition"
+            >
+              <Copy className="h-3.5 w-3.5" aria-hidden />
+              {spotlightMessageOpen ? 'Hide message' : 'Message starter'}
+            </button>
           </div>
         </div>
 
-        <div role="group" aria-label="Filter prompts by pillar" className="flex flex-wrap gap-2">
-          {(['All', ...PILLARS] as const).map((p) => {
-            const Icon = p === 'All' ? null : PILLAR_ICON[p];
-            return (
+        {spotlightMessageOpen && (
+          <div className="rounded-2xl border border-card-border/90 bg-card/90 p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="spotlight-message-starter" className="text-xs font-medium text-muted-foreground">
+                Warm message starter{spotlightPerson ? ` for ${firstNameOf(spotlightPerson)}` : ''} (editable)
+              </label>
               <button
-                key={p}
                 type="button"
-                aria-pressed={pillarFilter === p}
-                data-testid={`button-prompt-pillar-${p.toLowerCase()}`}
-                onClick={() => setPillarFilter(p)}
+                data-testid="button-copy-spotlight-message"
+                onClick={() => handleCopyMessage('spotlight', spotlightMessage)}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  pillarFilter === p ? 'bg-primary border-primary text-primary-foreground' : 'bg-card/70 border-card-border hover:bg-secondary',
+                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition',
+                  copiedId === 'spotlight'
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border bg-background hover:bg-secondary',
                 )}
               >
-                {Icon && <Icon className="h-3.5 w-3.5" aria-hidden />}
-                {p}
+                {copiedId === 'spotlight' ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
+                {copiedId === 'spotlight' ? 'Copied' : 'Copy Message'}
               </button>
-            );
-          })}
+            </div>
+            <textarea
+              id="spotlight-message-starter"
+              data-testid="input-spotlight-message"
+              rows={2}
+              value={spotlightMessage}
+              onChange={(e) => setSpotlightCustomMessage(e.target.value)}
+              className="w-full rounded-xl border border-input/80 bg-background/70 px-3 py-2 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-ring/40 resize-y"
+            />
+          </div>
+        )}
+      </section>
+
+      {/* CENTERPIECE: Ramadan Bonds Journey: Deen & Dunya */}
+      <section
+        aria-label="Ramadan Bonds Journey: Deen & Dunya"
+        data-testid="section-ramadan-journey"
+        className="rise rounded-3xl border border-card-border bg-card/95 p-6 sm:p-8 space-y-6 shadow-[0_14px_36px_-22px_hsl(200_30%_17%/.38)]"
+      >
+        <div className="space-y-2 max-w-3xl">
+          <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em] text-accent font-medium">
+            <MoonStar className="h-3.5 w-3.5" aria-hidden />
+            Centerpiece · Unhurried & self-paced
+          </span>
+          <h3 className="font-display text-2xl sm:text-3xl font-medium">
+            Ramadan Bonds Journey: Deen & Dunya
+          </h3>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Fourteen calm intentions spanning Remember, Appreciate, Reconnect, and Express. Pair someone from your circle, jot a private reflection, and move at your own pace—inclusive for Muslims and non-Muslims, never a religious ruling or obligation, with zero streaks or missed-day penalties.
+          </p>
         </div>
 
-        {filteredPrompts.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-card-border bg-card/50 p-8 text-center">
-            <p className="font-display text-lg">No prompts match that combination.</p>
+        {/* Filter bar: Track pills + Status pills */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
+          <div role="group" aria-label="Filter Ramadan Bonds Journey by track" className="flex flex-wrap gap-2">
+            {([
+              { id: 'all', label: `All intentions (${RAMADAN_JOURNEY_STEPS.length})`, icon: Sparkles },
+              { id: 'deen', label: `Deen: Heart & Kinship (${deenTotal})`, icon: MoonStar },
+              { id: 'dunya', label: `Dunya: Everyday Care (${dunyaTotal})`, icon: Sun },
+            ] as const).map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={trackFilter === id}
+                data-testid={`button-challenge-track-${id}`}
+                onClick={() => setTrackFilter(id)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  trackFilter === id ? 'bg-primary border-primary text-primary-foreground' : 'bg-background/70 border-card-border hover:bg-secondary',
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" aria-hidden />
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div role="group" aria-label="Filter Ramadan Bonds Journey by status" className="flex flex-wrap gap-1.5">
+            {([
+              { id: 'all', label: 'All' },
+              { id: 'in_progress', label: `In Progress (${totalInProgress})` },
+              { id: 'fulfilled', label: `Fulfilled (${totalDone})` },
+            ] as const).map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={statusFilter === id}
+                data-testid={`button-journey-status-${id}`}
+                onClick={() => setStatusFilter(id)}
+                className={cn(
+                  'rounded-full border px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  statusFilter === id
+                    ? 'bg-accent border-accent text-accent-foreground'
+                    : 'bg-background/70 border-card-border text-muted-foreground hover:text-foreground hover:bg-secondary',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {visibleSteps.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-card-border bg-background/50 p-8 text-center" data-testid="empty-journey-filter">
+            <p className="font-display text-lg">
+              {statusFilter === 'fulfilled'
+                ? 'No intentions fulfilled in this track yet—take your time.'
+                : 'Every intention in this view is already fulfilled.'}
+            </p>
             <button
               type="button"
-              onClick={() => { setPillarFilter('All'); setCircleFilter('All'); }}
+              onClick={() => { setTrackFilter('all'); setStatusFilter('all'); }}
               className="mt-3 rounded-full border border-border px-4 py-1.5 text-sm hover:bg-secondary"
             >
-              Show all prompts
+              Show all intentions
             </button>
           </div>
         ) : (
-          <ul className="grid grid-cols-1 md:grid-cols-2 gap-4" data-testid="list-prompts">
-            {filteredPrompts.map((item: ConnectionPrompt) => {
-              const Icon = PILLAR_ICON[item.pillar];
-              const done = progress.completedPromptIds.includes(item.id);
-              const suggested = suggestPeopleForCircles(people, item.circles, 2);
-              const selectedId = promptPersonIds[item.id];
-              const activePerson = (selectedId && byId.get(selectedId)) || suggested[0] || null;
-              const messageText = promptCustomMessages[item.id] ?? renderMessageStarter(item.messageTemplate, activePerson);
-              const isCopied = copiedId === item.id;
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-4" data-testid="list-ramadan-journey">
+            {visibleSteps.map((step: RamadanJourneyStep) => {
+              const done = progress.completedChallengeIds.includes(step.id);
+              const TrackIcon = step.track === 'deen' ? MoonStar : Sun;
+              const PillarIcon = PILLAR_ICON[step.pillar];
+              const assignedId = progress.assignedPeople[step.id];
+              const assignedPerson = assignedId ? byId.get(assignedId) ?? null : null;
+              const assignedTint = assignedPerson ? BRANCH_TINT[assignedPerson.branch] : null;
+              const noteValue = progress.stepNotes[step.id] ?? '';
+              const noteOpen = !!openNoteIds[step.id] || noteValue.length > 0;
 
               return (
                 <li
-                  key={item.id}
-                  data-testid={`card-prompt-${item.id}`}
+                  key={step.id}
+                  data-testid={`card-challenge-${step.id}`}
                   className={cn(
-                    'rounded-3xl border bg-card p-5 flex flex-col gap-3.5 transition',
-                    done ? 'border-primary/35 bg-primary/[0.03]' : 'border-card-border',
+                    'rounded-2xl border p-5 flex flex-col gap-3.5 transition',
+                    done ? 'border-primary/40 bg-primary/[0.04]' : 'border-card-border bg-background/65',
                   )}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-xs">
-                        <Icon className="h-3 w-3 text-accent" aria-hidden />
-                        {item.pillar}
-                      </span>
-                      <span className="text-xs text-muted-foreground">{item.roleHint}</span>
-                    </div>
+                  <div className="flex items-start gap-3">
                     <button
                       type="button"
-                      onClick={() => togglePromptDone(item.id)}
-                      aria-pressed={done}
-                      data-testid={`button-toggle-prompt-${item.id}`}
+                      role="checkbox"
+                      aria-checked={done}
+                      aria-label={`Mark "${step.title}" as fulfilled`}
+                      data-testid={`checkbox-challenge-${step.id}`}
+                      onClick={() => toggleJourneyStep(step, assignedPerson)}
                       className={cn(
-                        'shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition',
-                        done ? 'bg-primary/15 text-primary font-medium' : 'text-muted-foreground hover:bg-secondary',
+                        'mt-0.5 h-5 w-5 rounded-full border grid place-items-center shrink-0 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        done ? 'bg-primary border-primary text-primary-foreground' : 'border-muted-foreground/50 bg-card hover:border-primary',
                       )}
                     >
-                      {done ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> : <Circle className="h-3.5 w-3.5" aria-hidden />}
-                      {done ? 'Tried' : 'Mark tried'}
+                      {done && <Check className="h-3 w-3" aria-hidden />}
                     </button>
-                  </div>
-
-                  <div>
-                    <h4 className="font-display text-lg font-medium">{item.title}</h4>
-                    <p className="text-sm text-foreground/85 mt-1 leading-relaxed">{item.prompt}</p>
-                  </div>
-
-                  {/* Suggested people from user's real circle */}
-                  {people.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <span className="text-muted-foreground mr-0.5">From your circle:</span>
-                      {suggested.map((person) => {
-                        const tint = BRANCH_TINT[person.branch];
-                        const isSelected = activePerson?.id === person.id;
-                        return (
-                          <button
-                            key={person.id}
-                            type="button"
-                            onClick={() => {
-                              setPromptPersonIds((prev) => ({ ...prev, [item.id]: person.id }));
-                              setPromptCustomMessages((prev) => {
-                                const next = { ...prev };
-                                delete next[item.id];
-                                return next;
-                              });
-                            }}
-                            className={cn(
-                              'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs transition',
-                              isSelected ? 'font-medium ring-2 ring-primary/35' : 'opacity-80 hover:opacity-100',
-                            )}
-                            style={{ borderColor: tint.edge, background: tint.fill, color: tint.ink }}
-                          >
-                            {person.name}
-                            {isDue(person) && <span className="text-[9px] uppercase tracking-wider opacity-80">· Due</span>}
-                          </button>
-                        );
-                      })}
-                      {activePerson && !suggested.some((s) => s.id === activePerson.id) && (
-                        <span
-                          className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ring-2 ring-primary/35"
-                          style={{
-                            borderColor: BRANCH_TINT[activePerson.branch].edge,
-                            background: BRANCH_TINT[activePerson.branch].fill,
-                            color: BRANCH_TINT[activePerson.branch].ink,
-                          }}
-                        >
-                          {activePerson.name}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] mb-1.5">
+                        <span className={cn(
+                          'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium',
+                          step.track === 'deen' ? 'bg-[hsl(186_30%_88%)] text-primary' : 'bg-[hsl(44_65%_88%)] text-[hsl(36_55%_26%)]',
+                        )}>
+                          <TrackIcon className="h-3 w-3" aria-hidden />
+                          {step.track === 'deen' ? 'Deen' : 'Dunya'}
                         </span>
-                      )}
-                      {people.length > suggested.length && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-muted-foreground">
+                          <PillarIcon className="h-3 w-3 text-accent" aria-hidden />
+                          {step.pillar}
+                        </span>
+                        {done && (
+                          <span className="text-primary font-medium">· Fulfilled</span>
+                        )}
+                      </div>
+                      <h4 className={cn('font-display text-lg font-medium leading-snug', done && 'opacity-85')}>
+                        {step.title}
+                      </h4>
+                      <p className="text-sm text-muted-foreground mt-1 leading-relaxed">{step.description}</p>
+                    </div>
+                  </div>
+
+                  {/* Person pairing row */}
+                  <div className="pl-8 flex flex-wrap items-center gap-2 text-xs">
+                    {assignedPerson && assignedTint ? (
+                      <>
+                        <span className="text-muted-foreground">Paired with</span>
+                        <span
+                          data-testid={`assigned-person-${step.id}`}
+                          className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-medium"
+                          style={{ borderColor: assignedTint.edge, background: assignedTint.fill, color: assignedTint.ink }}
+                        >
+                          {assignedPerson.name}
+                          {isDue(assignedPerson) && <span className="text-[9px] uppercase tracking-wider opacity-80">· Due</span>}
+                        </span>
                         <button
                           type="button"
                           onClick={() => setPickerModal({
-                            heading: 'Choose someone for this prompt',
-                            subtitle: item.title,
-                            circles: item.circles,
-                            actionLabel: 'Select',
+                            heading: 'Change person for this intention',
+                            subtitle: step.title,
+                            circles: step.circles,
                             onSelect: (person) => {
-                              setPromptPersonIds((prev) => ({ ...prev, [item.id]: person.id }));
-                              setPromptCustomMessages((prev) => {
-                                const next = { ...prev };
-                                delete next[item.id];
-                                return next;
-                              });
+                              assignStepPerson(step.id, person.id);
                               closePicker();
                             },
                           })}
-                          className="rounded-full border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-secondary transition"
+                          className="text-muted-foreground hover:text-foreground underline underline-offset-2"
                         >
-                          + Someone else
+                          Change
                         </button>
-                      )}
+                        <button
+                          type="button"
+                          aria-label={`Clear assigned person for ${step.title}`}
+                          onClick={() => assignStepPerson(step.id, undefined)}
+                          className="rounded-full p-0.5 text-muted-foreground hover:bg-secondary"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={!!peopleLoadError || people.length === 0}
+                        data-testid={`button-assign-person-${step.id}`}
+                        onClick={() => setPickerModal({
+                          heading: 'Assign someone from your circle',
+                          subtitle: step.title,
+                          circles: step.circles,
+                          onSelect: (person) => {
+                            assignStepPerson(step.id, person.id);
+                            toast({ title: `Paired with ${person.name}`, description: step.title });
+                            closePicker();
+                          },
+                        })}
+                        className="inline-flex items-center gap-1 rounded-full border border-dashed border-border bg-card/80 px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition disabled:opacity-50"
+                      >
+                        <UserPlus className="h-3 w-3" aria-hidden />
+                        Assign a person
+                      </button>
+                    )}
+
+                    {!noteOpen && (
+                      <button
+                        type="button"
+                        data-testid={`button-add-note-${step.id}`}
+                        onClick={() => setOpenNoteIds((prev) => ({ ...prev, [step.id]: true }))}
+                        className="inline-flex items-center gap-1 rounded-full border border-dashed border-border bg-card/80 px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition"
+                      >
+                        <NotebookPen className="h-3 w-3" aria-hidden />
+                        Add private note
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Private reflection / note directly on the intention */}
+                  {noteOpen && (
+                    <div className="pl-8 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor={`note-${step.id}`} className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
+                          <NotebookPen className="h-3 w-3 text-accent" aria-hidden />
+                          Private reflection (saved only in this browser)
+                        </label>
+                        {noteValue.length === 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setOpenNoteIds((prev) => ({ ...prev, [step.id]: false }))}
+                            className="text-[11px] text-muted-foreground hover:text-foreground"
+                          >
+                            Hide
+                          </button>
+                        )}
+                      </div>
+                      <textarea
+                        id={`note-${step.id}`}
+                        data-testid={`input-step-note-${step.id}`}
+                        rows={2}
+                        value={noteValue}
+                        onChange={(e) => updateStepNote(step.id, e.target.value)}
+                        placeholder="Jot a quiet thought, du‘a, or small detail you want to remember…"
+                        className="w-full rounded-xl border border-input/80 bg-card/90 px-3 py-2 text-xs leading-relaxed text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40 resize-y"
+                      />
                     </div>
                   )}
 
-                  {/* Customizable warm message starter */}
-                  <div className="rounded-2xl border border-border/80 bg-background/60 p-3 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-medium text-muted-foreground">
-                        Message starter{activePerson ? ` for ${firstNameOf(activePerson)}` : ''}
-                      </span>
-                      <button
-                        type="button"
-                        data-testid={`button-copy-prompt-${item.id}`}
-                        onClick={() => handleCopyMessage(item.id, messageText)}
-                        className={cn(
-                          'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition',
-                          isCopied
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-border bg-card hover:bg-secondary',
-                        )}
-                      >
-                        {isCopied ? <Check className="h-3 w-3" aria-hidden /> : <Copy className="h-3 w-3" aria-hidden />}
-                        {isCopied ? 'Copied' : 'Copy Message'}
-                      </button>
-                    </div>
-                    <textarea
-                      aria-label={`Editable message starter for ${item.title}`}
-                      data-testid={`input-message-${item.id}`}
-                      rows={2}
-                      value={messageText}
-                      onChange={(e) => setPromptCustomMessages((prev) => ({ ...prev, [item.id]: e.target.value }))}
-                      className="w-full rounded-xl border border-input/70 bg-card/90 px-3 py-2 text-xs leading-relaxed text-foreground/90 focus:outline-none focus:ring-2 focus:ring-ring/40 resize-y"
-                    />
-                  </div>
-
-                  <div className="mt-auto pt-3 border-t border-border/70 flex flex-wrap items-center gap-2">
+                  {/* Actions */}
+                  <div className="mt-auto pt-2 pl-8 border-t border-border/60 flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       disabled={!!peopleLoadError || people.length === 0}
-                      data-testid={`button-prompt-checkin-${item.id}`}
+                      data-testid={`button-challenge-checkin-${step.id}`}
                       onClick={() => {
-                        if (activePerson) {
-                          handleLogCheckInForPerson(activePerson);
+                        if (assignedPerson) {
+                          handleLogCheckInForPerson(assignedPerson, step.fulfilledMessage);
+                          if (!done) toggleJourneyStep(step, assignedPerson);
                         } else {
                           setPickerModal({
-                            heading: 'Log a check-in',
-                            subtitle: item.title,
-                            circles: item.circles,
-                            actionLabel: 'Log Check-in',
+                            heading: 'Log a check-in for this intention',
+                            subtitle: step.title,
+                            circles: step.circles,
                             onSelect: (person) => {
-                              handleLogCheckInForPerson(person);
+                              assignStepPerson(step.id, person.id);
+                              handleLogCheckInForPerson(person, step.fulfilledMessage);
+                              if (!done) toggleJourneyStep(step, person);
                               closePicker();
                             },
                           });
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 text-primary px-3 py-1.5 text-xs font-medium hover:bg-primary/20 transition disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-3 py-1.5 text-xs font-medium hover:bg-primary/20 transition disabled:opacity-50"
                     >
                       <Check className="h-3.5 w-3.5" aria-hidden />
-                      {activePerson ? `Log Check-in (${firstNameOf(activePerson)})` : 'Log Check-in'}
+                      {assignedPerson ? `Log Check-in (${firstNameOf(assignedPerson)})` : 'Log Check-in'}
                     </button>
                     <button
                       type="button"
-                      data-testid={`button-prompt-gratitude-${item.id}`}
-                      onClick={() => openAsGratitude(item.reflectionStarter, item.pillar, item.id, activePerson)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs hover:bg-secondary transition"
+                      data-testid={`button-challenge-gratitude-${step.id}`}
+                      onClick={() => openAsGratitude(
+                        noteValue.trim() ? noteValue.trim() : renderReflectionStarter(step.reflectionStarter, assignedPerson),
+                        step.pillar,
+                        step.id,
+                        assignedPerson,
+                      )}
+                      className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 text-xs hover:bg-secondary transition"
                     >
                       <BookHeart className="h-3.5 w-3.5 text-accent" aria-hidden />
                       Save to Gratitude Journal
@@ -697,217 +767,272 @@ export default function PromptsPage() {
         )}
       </section>
 
-      {/* 3. Ramadan Bonds Journey: Deen & Dunya */}
+      {/* SECONDARY COLLAPSIBLE SECTION: Connection Prompts & Warm Message Starters */}
       <section
-        aria-label="Ramadan Bonds Journey"
-        data-testid="section-ramadan-journey"
-        className="rounded-3xl border border-card-border bg-card/90 p-6 sm:p-8 space-y-5 shadow-[0_12px_32px_-20px_hsl(200_30%_17%/.35)]"
+        aria-label="Connection Prompts and Warm Message Starters"
+        data-testid="section-connection-prompts"
+        className="rounded-3xl border border-card-border bg-card/75 overflow-hidden"
       >
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-          <div className="max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em] text-accent font-medium">
-              <MoonStar className="h-3.5 w-3.5" aria-hidden />
-              Unhurried & self-paced
-            </span>
-            <h3 className="font-display text-2xl sm:text-3xl font-medium mt-1">
-              Ramadan Bonds Journey: Deen & Dunya
-            </h3>
-            <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
-              Ten calm Ramadan intentions across Remember, Appreciate, Reconnect, and Express. Assign someone from your circle to any intention and move at your own pace—welcoming for Muslims and non-Muslims, never a religious ruling or obligation, with zero streaks or missed-day penalties.
+        <button
+          type="button"
+          aria-expanded={promptsOpen}
+          data-testid="button-toggle-prompts-drawer"
+          onClick={() => setPromptsOpen((o) => !o)}
+          className="w-full px-6 py-5 flex items-center justify-between gap-4 text-left hover:bg-secondary/40 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="font-display text-xl font-medium">Connection Prompts & Warm Message Starters</h3>
+              <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs text-muted-foreground">
+                {CONNECTION_PROMPTS.length} ready-to-send ideas
+              </span>
+            </div>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              Need words for a quick message? Expand to browse prompts by pillar or circle and copy a customizable greeting.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2 text-xs">
-            <div className="rounded-2xl bg-secondary/70 px-3.5 py-2">
-              <span className="text-muted-foreground">Deen · Heart & Kinship</span>
-              <p className="font-medium text-foreground mt-0.5 tabular-nums" data-testid="text-deen-progress">{deenDone} of {deenTotal} fulfilled</p>
-            </div>
-            <div className="rounded-2xl bg-secondary/70 px-3.5 py-2">
-              <span className="text-muted-foreground">Dunya · Everyday Care</span>
-              <p className="font-medium text-foreground mt-0.5 tabular-nums" data-testid="text-dunya-progress">{dunyaDone} of {dunyaTotal} fulfilled</p>
-            </div>
-          </div>
-        </div>
+          <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium">
+            {promptsOpen ? (
+              <>
+                Hide
+                <ChevronUp className="h-4 w-4" aria-hidden />
+              </>
+            ) : (
+              <>
+                Browse prompts
+                <ChevronDown className="h-4 w-4" aria-hidden />
+              </>
+            )}
+          </span>
+        </button>
 
-        <div role="group" aria-label="Filter Ramadan Bonds Journey by track" className="flex flex-wrap gap-2">
-          {([
-            { id: 'all', label: 'All intentions', icon: Sparkles },
-            { id: 'deen', label: 'Deen · Heart & Kinship', icon: MoonStar },
-            { id: 'dunya', label: 'Dunya · Everyday Care', icon: Sun },
-          ] as const).map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={trackFilter === id}
-              data-testid={`button-challenge-track-${id}`}
-              onClick={() => setTrackFilter(id)}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                trackFilter === id ? 'bg-primary border-primary text-primary-foreground' : 'bg-background/70 border-card-border hover:bg-secondary',
-              )}
-            >
-              <Icon className="h-3.5 w-3.5" aria-hidden />
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <ul className="grid grid-cols-1 md:grid-cols-2 gap-3.5" data-testid="list-ramadan-journey">
-          {visibleSteps.map((step: RamadanJourneyStep) => {
-            const done = progress.completedChallengeIds.includes(step.id);
-            const TrackIcon = step.track === 'deen' ? MoonStar : Sun;
-            const assignedId = progress.assignedPeople[step.id];
-            const assignedPerson = assignedId ? byId.get(assignedId) ?? null : null;
-            const assignedTint = assignedPerson ? BRANCH_TINT[assignedPerson.branch] : null;
-
-            return (
-              <li
-                key={step.id}
-                data-testid={`card-challenge-${step.id}`}
-                className={cn(
-                  'rounded-2xl border p-4 flex flex-col gap-3 transition',
-                  done ? 'border-primary/40 bg-primary/[0.04]' : 'border-card-border bg-background/60',
-                )}
-              >
-                <div className="flex items-start gap-3">
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={done}
-                    aria-label={`Mark "${step.title}" as fulfilled`}
-                    data-testid={`checkbox-challenge-${step.id}`}
-                    onClick={() => toggleJourneyStep(step, assignedPerson)}
-                    className={cn(
-                      'mt-0.5 h-5 w-5 rounded-full border grid place-items-center shrink-0 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      done ? 'bg-primary border-primary text-primary-foreground' : 'border-muted-foreground/50 bg-card hover:border-primary',
-                    )}
-                  >
-                    {done && <Check className="h-3 w-3" aria-hidden />}
-                  </button>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] mb-1">
-                      <span className={cn(
-                        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium',
-                        step.track === 'deen' ? 'bg-[hsl(186_30%_88%)] text-primary' : 'bg-[hsl(44_65%_88%)] text-[hsl(36_55%_26%)]',
-                      )}>
-                        <TrackIcon className="h-3 w-3" aria-hidden />
-                        {step.track === 'deen' ? 'Deen' : 'Dunya'}
-                      </span>
-                      <span className="rounded-full bg-secondary px-2 py-0.5 text-muted-foreground">{step.pillar}</span>
-                      {done && (
-                        <span className="text-primary font-medium">· Fulfilled</span>
-                      )}
-                    </div>
-                    <h4 className={cn('font-display text-base font-medium leading-snug', done && 'opacity-80')}>
-                      {step.title}
-                    </h4>
-                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{step.description}</p>
-                  </div>
-                </div>
-
-                {/* Assign a person from the user's circle */}
-                <div className="pl-8 flex flex-wrap items-center gap-2 text-xs">
-                  {assignedPerson && assignedTint ? (
-                    <>
-                      <span className="text-muted-foreground">For</span>
-                      <span
-                        data-testid={`assigned-person-${step.id}`}
-                        className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-medium"
-                        style={{ borderColor: assignedTint.edge, background: assignedTint.fill, color: assignedTint.ink }}
-                      >
-                        {assignedPerson.name}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setPickerModal({
-                          heading: 'Change person for this intention',
-                          subtitle: step.title,
-                          circles: step.circles,
-                          actionLabel: 'Assign',
-                          onSelect: (person) => {
-                            assignStepPerson(step.id, person.id);
-                            closePicker();
-                          },
-                        })}
-                        className="text-muted-foreground hover:text-foreground underline underline-offset-2"
-                      >
-                        Change
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Clear assigned person for ${step.title}`}
-                        onClick={() => assignStepPerson(step.id, undefined)}
-                        className="rounded-full p-0.5 text-muted-foreground hover:bg-secondary"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </>
-                  ) : (
+        {promptsOpen && (
+          <div className="px-6 pb-6 pt-2 border-t border-border/60 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div role="group" aria-label="Filter prompts by pillar" className="flex flex-wrap gap-2">
+                {(['All', ...PILLARS] as const).map((p) => {
+                  const Icon = p === 'All' ? null : PILLAR_ICON[p];
+                  return (
                     <button
+                      key={p}
                       type="button"
-                      disabled={!!peopleLoadError || people.length === 0}
-                      data-testid={`button-assign-person-${step.id}`}
-                      onClick={() => setPickerModal({
-                        heading: 'Assign someone from your circle',
-                        subtitle: step.title,
-                        circles: step.circles,
-                        actionLabel: 'Assign',
-                        onSelect: (person) => {
-                          assignStepPerson(step.id, person.id);
-                          toast({ title: `Paired with ${person.name}`, description: step.title });
-                          closePicker();
-                        },
-                      })}
-                      className="inline-flex items-center gap-1 rounded-full border border-dashed border-border bg-card/70 px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition disabled:opacity-50"
+                      aria-pressed={pillarFilter === p}
+                      data-testid={`button-prompt-pillar-${p.toLowerCase()}`}
+                      onClick={() => setPillarFilter(p)}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        pillarFilter === p ? 'bg-primary border-primary text-primary-foreground' : 'bg-background/70 border-card-border hover:bg-secondary',
+                      )}
                     >
-                      <UserPlus className="h-3 w-3" aria-hidden />
-                      Assign a person
+                      {Icon && <Icon className="h-3.5 w-3.5" aria-hidden />}
+                      {p}
                     </button>
-                  )}
-                </div>
+                  );
+                })}
+              </div>
+              <select
+                aria-label="Filter prompts by relationship circle"
+                data-testid="select-prompt-circle"
+                value={circleFilter}
+                onChange={(e) => setCircleFilter(e.target.value as Branch | 'All')}
+                className="self-start lg:self-auto rounded-full border border-card-border bg-background/85 px-3.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="All">All circles</option>
+                {BRANCHES.map((b) => (
+                  <option key={b} value={b}>{b}</option>
+                ))}
+              </select>
+            </div>
 
-                <div className="mt-auto pl-8 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={!!peopleLoadError || people.length === 0}
-                    data-testid={`button-challenge-checkin-${step.id}`}
-                    onClick={() => {
-                      if (assignedPerson) {
-                        handleLogCheckInForPerson(assignedPerson, step.fulfilledMessage);
-                        if (!done) toggleJourneyStep(step, assignedPerson);
-                      } else {
-                        setPickerModal({
-                          heading: 'Log a check-in for this intention',
-                          subtitle: step.title,
-                          circles: step.circles,
-                          actionLabel: 'Log Check-in',
-                          onSelect: (person) => {
-                            assignStepPerson(step.id, person.id);
-                            handleLogCheckInForPerson(person, step.fulfilledMessage);
-                            if (!done) toggleJourneyStep(step, person);
-                            closePicker();
-                          },
-                        });
-                      }
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-2.5 py-1 text-xs font-medium hover:bg-primary/20 transition disabled:opacity-50"
-                  >
-                    <Check className="h-3 w-3" aria-hidden />
-                    {assignedPerson ? `Log Check-in (${firstNameOf(assignedPerson)})` : 'Log Check-in'}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid={`button-challenge-gratitude-${step.id}`}
-                    onClick={() => openAsGratitude(step.reflectionStarter, step.pillar, step.id, assignedPerson)}
-                    className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs hover:bg-secondary transition"
-                  >
-                    <BookHeart className="h-3 w-3 text-accent" aria-hidden />
-                    Save to Gratitude Journal
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+            {filteredPrompts.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-card-border bg-background/50 p-6 text-center">
+                <p className="font-display text-lg">No prompts match that combination.</p>
+                <button
+                  type="button"
+                  onClick={() => { setPillarFilter('All'); setCircleFilter('All'); }}
+                  className="mt-3 rounded-full border border-border px-4 py-1.5 text-sm hover:bg-secondary"
+                >
+                  Show all prompts
+                </button>
+              </div>
+            ) : (
+              <ul className="grid grid-cols-1 md:grid-cols-2 gap-4" data-testid="list-prompts">
+                {filteredPrompts.map((item: ConnectionPrompt) => {
+                  const Icon = PILLAR_ICON[item.pillar];
+                  const done = progress.completedPromptIds.includes(item.id);
+                  const suggested = suggestPeopleForCircles(people, item.circles, 2);
+                  const selectedId = promptPersonIds[item.id];
+                  const activePerson = (selectedId && byId.get(selectedId)) || suggested[0] || null;
+                  const messageText = promptCustomMessages[item.id] ?? renderMessageStarter(item.messageTemplate, activePerson);
+                  const isCopied = copiedId === item.id;
+
+                  return (
+                    <li
+                      key={item.id}
+                      data-testid={`card-prompt-${item.id}`}
+                      className={cn(
+                        'rounded-2xl border bg-background/70 p-4 flex flex-col gap-3 transition',
+                        done ? 'border-primary/35 bg-primary/[0.03]' : 'border-card-border',
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-xs">
+                            <Icon className="h-3 w-3 text-accent" aria-hidden />
+                            {item.pillar}
+                          </span>
+                          <span className="text-xs text-muted-foreground">{item.roleHint}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => togglePromptDone(item.id)}
+                          aria-pressed={done}
+                          data-testid={`button-toggle-prompt-${item.id}`}
+                          className={cn(
+                            'shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition',
+                            done ? 'bg-primary/15 text-primary font-medium' : 'text-muted-foreground hover:bg-secondary',
+                          )}
+                        >
+                          {done ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> : <Circle className="h-3.5 w-3.5" aria-hidden />}
+                          {done ? 'Tried' : 'Mark tried'}
+                        </button>
+                      </div>
+
+                      <div>
+                        <h4 className="font-display text-base font-medium">{item.title}</h4>
+                        <p className="text-xs text-foreground/80 mt-1 leading-relaxed">{item.prompt}</p>
+                      </div>
+
+                      {people.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                          <span className="text-muted-foreground">For:</span>
+                          {suggested.map((person) => {
+                            const tint = BRANCH_TINT[person.branch];
+                            const isSelected = activePerson?.id === person.id;
+                            return (
+                              <button
+                                key={person.id}
+                                type="button"
+                                onClick={() => {
+                                  setPromptPersonIds((prev) => ({ ...prev, [item.id]: person.id }));
+                                  setPromptCustomMessages((prev) => {
+                                    const next = { ...prev };
+                                    delete next[item.id];
+                                    return next;
+                                  });
+                                }}
+                                className={cn(
+                                  'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition',
+                                  isSelected ? 'font-medium ring-2 ring-primary/35' : 'opacity-80 hover:opacity-100',
+                                )}
+                                style={{ borderColor: tint.edge, background: tint.fill, color: tint.ink }}
+                              >
+                                {person.name}
+                              </button>
+                            );
+                          })}
+                          {people.length > suggested.length && (
+                            <button
+                              type="button"
+                              onClick={() => setPickerModal({
+                                heading: 'Choose someone for this prompt',
+                                subtitle: item.title,
+                                circles: item.circles,
+                                onSelect: (person) => {
+                                  setPromptPersonIds((prev) => ({ ...prev, [item.id]: person.id }));
+                                  setPromptCustomMessages((prev) => {
+                                    const next = { ...prev };
+                                    delete next[item.id];
+                                    return next;
+                                  });
+                                  closePicker();
+                                },
+                              })}
+                              className="rounded-full border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-secondary transition"
+                            >
+                              + Other
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="rounded-xl border border-border/80 bg-card/85 p-2.5 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-medium text-muted-foreground">
+                            Message starter{activePerson ? ` for ${firstNameOf(activePerson)}` : ''}
+                          </span>
+                          <button
+                            type="button"
+                            data-testid={`button-copy-prompt-${item.id}`}
+                            onClick={() => handleCopyMessage(item.id, messageText)}
+                            className={cn(
+                              'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition',
+                              isCopied
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : 'border-border bg-background hover:bg-secondary',
+                            )}
+                          >
+                            {isCopied ? <Check className="h-3 w-3" aria-hidden /> : <Copy className="h-3 w-3" aria-hidden />}
+                            {isCopied ? 'Copied' : 'Copy Message'}
+                          </button>
+                        </div>
+                        <textarea
+                          aria-label={`Editable message starter for ${item.title}`}
+                          data-testid={`input-message-${item.id}`}
+                          rows={2}
+                          value={messageText}
+                          onChange={(e) => setPromptCustomMessages((prev) => ({ ...prev, [item.id]: e.target.value }))}
+                          className="w-full rounded-lg border border-input/70 bg-background/70 px-2.5 py-1.5 text-xs leading-relaxed text-foreground/90 focus:outline-none focus:ring-2 focus:ring-ring/40 resize-y"
+                        />
+                      </div>
+
+                      <div className="mt-auto pt-2 border-t border-border/60 flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={!!peopleLoadError || people.length === 0}
+                          data-testid={`button-prompt-checkin-${item.id}`}
+                          onClick={() => {
+                            if (activePerson) {
+                              handleLogCheckInForPerson(activePerson);
+                            } else {
+                              setPickerModal({
+                                heading: 'Log a check-in',
+                                subtitle: item.title,
+                                circles: item.circles,
+                                onSelect: (person) => {
+                                  handleLogCheckInForPerson(person);
+                                  closePicker();
+                                },
+                              });
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-2.5 py-1 text-xs font-medium hover:bg-primary/20 transition disabled:opacity-50"
+                        >
+                          <Check className="h-3 w-3" aria-hidden />
+                          {activePerson ? `Log Check-in (${firstNameOf(activePerson)})` : 'Log Check-in'}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid={`button-prompt-gratitude-${item.id}`}
+                          onClick={() => openAsGratitude(
+                            renderReflectionStarter(item.reflectionStarter, activePerson),
+                            item.pillar,
+                            item.id,
+                            activePerson,
+                          )}
+                          className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs hover:bg-secondary transition"
+                        >
+                          <BookHeart className="h-3 w-3 text-accent" aria-hidden />
+                          Save to Gratitude Journal
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Lightweight Person Picker Modal */}

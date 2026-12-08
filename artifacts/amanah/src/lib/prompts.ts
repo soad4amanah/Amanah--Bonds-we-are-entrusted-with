@@ -25,6 +25,7 @@ export interface RamadanAmanah {
 }
 
 export type ChallengeTrack = 'deen' | 'dunya';
+export type JourneyStatusFilter = 'all' | 'in_progress' | 'fulfilled';
 
 export interface RamadanJourneyStep {
   id: string;
@@ -287,7 +288,7 @@ export const CONNECTION_PROMPTS: readonly ConnectionPrompt[] = [
 ];
 
 export const RAMADAN_JOURNEY_STEPS: readonly RamadanJourneyStep[] = [
-  // Deen — Heart, Gratitude & Kinship Care
+  // Deen: Heart & Kinship (7 intentions)
   {
     id: 'ramadan-deen-silat',
     track: 'deen',
@@ -313,8 +314,8 @@ export const RAMADAN_JOURNEY_STEPS: readonly RamadanJourneyStep[] = [
     track: 'deen',
     pillar: 'Reconnect',
     circles: ['Extended Family', 'Close Friends'],
-    title: 'Soften a quiet distance with gentleness',
-    description: 'Reach out to one relative or friend where time or busyness created a quiet gap, opening the door with a warm, unhurried greeting.',
+    title: 'Soften a quiet distance or misunderstanding',
+    description: 'Reach out to one relative or friend where time, busyness, or a small misunderstanding left a gap—opening the door with warmth and zero blame.',
     reflectionStarter: 'Softening a quiet distance with {{person}} brought me peace because ',
     fulfilledMessage: 'Intention fulfilled—one gentle greeting is often all it takes to keep a door open.',
   },
@@ -323,8 +324,8 @@ export const RAMADAN_JOURNEY_STEPS: readonly RamadanJourneyStep[] = [
     track: 'deen',
     pillar: 'Appreciate',
     circles: ['Immediate Family', 'Extended Family', 'Close Friends', 'Mentors & Elders'],
-    title: 'Pause in gratitude for someone placed in your life',
-    description: 'Thank Allah—or simply sit in heartfelt gratitude—for one person whose steadiness, patience, or kindness carried you this year, and tell them.',
+    title: 'Pause in heartfelt gratitude for someone placed in your life',
+    description: 'Thank Allah—or simply sit in deep gratitude—for one person whose steadiness, patience, or kindness carried you this year, and let them know.',
     reflectionStarter: 'I am deeply grateful to have {{person}} in my life because ',
     fulfilledMessage: 'Intention fulfilled—naming gratitude out loud honors both the giver and the bond.',
   },
@@ -338,8 +339,28 @@ export const RAMADAN_JOURNEY_STEPS: readonly RamadanJourneyStep[] = [
     reflectionStarter: 'Listening without rushing to {{person}} taught me ',
     fulfilledMessage: 'Intention fulfilled—unhurried presence is one of the rarest gifts we can offer.',
   },
+  {
+    id: 'ramadan-deen-far-away',
+    track: 'deen',
+    pillar: 'Remember',
+    circles: ['Extended Family', 'Close Friends', 'Mentors & Elders'],
+    title: 'Remember someone far away in heart and word',
+    description: 'Think of a relative or friend living in another city or time zone—hold them in du‘a or gratitude and send a brief note carrying warmth across the miles.',
+    reflectionStarter: 'Remembering {{person}} across the distance reminded me ',
+    fulfilledMessage: 'Intention fulfilled—distance never weakens a bond that is remembered sincerely.',
+  },
+  {
+    id: 'ramadan-deen-parent-sibling',
+    track: 'deen',
+    pillar: 'Appreciate',
+    circles: ['Immediate Family'],
+    title: 'Speak a sincere word of appreciation at home',
+    description: 'Tell a parent, spouse, or sibling one specific thing you admire about their patience or care—not waiting for Eid or a special occasion.',
+    reflectionStarter: 'Telling {{person}} what I appreciate about them felt meaningful because ',
+    fulfilledMessage: 'Intention fulfilled—kindness spoken clearly at home softens the whole household.',
+  },
 
-  // Dunya — Everyday & Neighborly Care
+  // Dunya: Everyday Care (7 intentions)
   {
     id: 'ramadan-dunya-iftar',
     track: 'dunya',
@@ -354,9 +375,9 @@ export const RAMADAN_JOURNEY_STEPS: readonly RamadanJourneyStep[] = [
     id: 'ramadan-dunya-neighbor',
     track: 'dunya',
     pillar: 'Reconnect',
-    circles: ['Community & Neighbors', 'Extended Family'],
-    title: 'Check in on a busy or isolated neighbor',
-    description: 'Say hello in the hallway or send a brief, warm message to someone who lives alone or carries a heavy household load.',
+    circles: ['Community & Neighbors', 'Extended Family', 'Close Friends'],
+    title: 'Check in on a busy or isolated neighbor or friend',
+    description: 'Say hello in the hallway or send a brief, warm message to someone who lives alone or carries a heavy household or work load.',
     reflectionStarter: 'Checking in on {{person}} reminded me how meaningful small neighborly care is: ',
     fulfilledMessage: 'Intention fulfilled—noticing someone nearby makes a community feel like home.',
   },
@@ -390,6 +411,26 @@ export const RAMADAN_JOURNEY_STEPS: readonly RamadanJourneyStep[] = [
     reflectionStarter: 'I wanted {{person}} to know I notice and appreciate ',
     fulfilledMessage: 'Intention fulfilled—seeing everyday effort helps people feel truly valued.',
   },
+  {
+    id: 'ramadan-dunya-rhythm',
+    track: 'dunya',
+    pillar: 'Remember',
+    circles: ['Immediate Family', 'Close Friends'],
+    title: 'Protect an unhurried rhythm for what truly matters',
+    description: 'Simplify one evening errand, meal, or work habit this week so daily responsibilities leave quiet space for rest, reflection, and presence with loved ones.',
+    reflectionStarter: 'Simplifying my daily rhythm gave me calmer space with {{person}} to ',
+    fulfilledMessage: 'Intention fulfilled—a calmer pace turns ordinary duties into steady care.',
+  },
+  {
+    id: 'ramadan-dunya-window',
+    track: 'dunya',
+    pillar: 'Reconnect',
+    circles: ['Immediate Family', 'Close Friends', 'Extended Family'],
+    title: 'Share a realistic check-in window with busy loved ones',
+    description: 'Let someone with a full schedule know two relaxed times that work for a short call or tea so staying close feels light instead of rushed.',
+    reflectionStarter: 'Coordinating an easier rhythm to stay in touch with {{person}}: ',
+    fulfilledMessage: 'Intention fulfilled—thoughtful timing makes staying connected effortless.',
+  },
 ];
 
 export const PROMPTS_PROGRESS_KEY = 'amanah.promptsProgress.v1';
@@ -398,6 +439,7 @@ export interface PromptsProgress {
   completedPromptIds: string[];
   completedChallengeIds: string[];
   assignedPeople: Record<string, string>;
+  stepNotes: Record<string, string>;
 }
 
 interface StoredProgress {
@@ -405,6 +447,7 @@ interface StoredProgress {
   completedPromptIds: string[];
   completedChallengeIds: string[];
   assignedPeople?: Record<string, string>;
+  stepNotes?: Record<string, string>;
 }
 
 export type ProgressLoadResult =
@@ -412,7 +455,7 @@ export type ProgressLoadResult =
   | { status: 'corrupt'; error: string; raw: string };
 
 export function emptyProgress(): PromptsProgress {
-  return { completedPromptIds: [], completedChallengeIds: [], assignedPeople: {} };
+  return { completedPromptIds: [], completedChallengeIds: [], assignedPeople: {}, stepNotes: {} };
 }
 
 export function loadPromptsProgress(): ProgressLoadResult {
@@ -443,12 +486,22 @@ export function loadPromptsProgress(): ProgressLoadResult {
         if (typeof v === 'string' && v.trim()) assignedPeople[k] = v;
       }
     }
+    const stepNotes: Record<string, string> = {};
+    if (data.stepNotes !== undefined) {
+      if (typeof data.stepNotes !== 'object' || data.stepNotes === null || Array.isArray(data.stepNotes)) {
+        throw new Error('Unexpected stepNotes structure');
+      }
+      for (const [k, v] of Object.entries(data.stepNotes)) {
+        if (typeof v === 'string' && v.length > 0) stepNotes[k] = v;
+      }
+    }
     return {
       status: 'ok',
       progress: {
         completedPromptIds: [...new Set(data.completedPromptIds)],
         completedChallengeIds: [...new Set(data.completedChallengeIds)],
         assignedPeople,
+        stepNotes,
       },
     };
   } catch (e) {
@@ -457,11 +510,16 @@ export function loadPromptsProgress(): ProgressLoadResult {
 }
 
 export function savePromptsProgress(progress: PromptsProgress) {
+  const cleanNotes: Record<string, string> = {};
+  for (const [k, v] of Object.entries(progress.stepNotes)) {
+    if (v.length > 0) cleanNotes[k] = v;
+  }
   const data: StoredProgress = {
     version: 1,
     completedPromptIds: [...new Set(progress.completedPromptIds)],
     completedChallengeIds: [...new Set(progress.completedChallengeIds)],
     assignedPeople: { ...progress.assignedPeople },
+    stepNotes: cleanNotes,
   };
   const serialized = JSON.stringify(data);
   if (localStorage.getItem(PROMPTS_PROGRESS_KEY) !== serialized) {
@@ -485,6 +543,39 @@ export function assignPersonToStep(
     delete next[stepId];
   }
   return next;
+}
+
+export function setStepNote(
+  stepNotes: Record<string, string>,
+  stepId: string,
+  note: string,
+): Record<string, string> {
+  const next = { ...stepNotes };
+  if (note.length > 0) {
+    next[stepId] = note;
+  } else {
+    delete next[stepId];
+  }
+  return next;
+}
+
+export interface JourneyFilter {
+  track?: ChallengeTrack | 'all';
+  status?: JourneyStatusFilter;
+}
+
+export function filterJourneySteps(
+  steps: readonly RamadanJourneyStep[],
+  filter: JourneyFilter,
+  completedIds: readonly string[],
+): RamadanJourneyStep[] {
+  return steps.filter((step) => {
+    if (filter.track && filter.track !== 'all' && step.track !== filter.track) return false;
+    const done = completedIds.includes(step.id);
+    if (filter.status === 'fulfilled' && !done) return false;
+    if (filter.status === 'in_progress' && done) return false;
+    return true;
+  });
 }
 
 const HONORIFIC_RE = /^(dr\.?|prof\.?|professor|imam|sheikh|shaykh|ustadh|ustadha|mr\.?|mrs\.?|ms\.?|aunt|auntie|uncle)$/i;
@@ -555,7 +646,6 @@ export function pickRamadanAmanah(
     }
   }
 
-  // Prefer pairings with due/soon people first when selecting initially, while still allowing rotation across all pairings
   const pool = currentPairKey
     ? candidates.filter((c) => c.pairKey !== currentPairKey)
     : candidates;

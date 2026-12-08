@@ -7,9 +7,9 @@ import {
   saveGratitude, saveGratitudeDraft, type GratitudeEntry,
 } from './gratitude.ts';
 import {
-  assignPersonToStep, CONNECTION_PROMPTS, filterPrompts, loadPromptsProgress, pickGentlePrompt,
+  assignPersonToStep, CONNECTION_PROMPTS, filterJourneySteps, filterPrompts, loadPromptsProgress, pickGentlePrompt,
   pickRamadanAmanah, PROMPTS_PROGRESS_KEY, RAMADAN_AMANAHS, RAMADAN_JOURNEY_STEPS, renderMessageStarter,
-  renderReflectionStarter, savePromptsProgress, suggestPeopleForCircles, toggleProgressId,
+  renderReflectionStarter, savePromptsProgress, setStepNote, suggestPeopleForCircles, toggleProgressId,
 } from './prompts.ts';
 
 function withMemoryStorage(run: (store: Map<string, string>) => void) {
@@ -135,34 +135,52 @@ test('pickGentlePrompt rotates away from the currently shown prompt when alterna
   assert.equal(pickGentlePrompt([], undefined), null);
 });
 
-test('Ramadan Bonds Journey covers Deen and Dunya tracks and persists fulfillment and person assignments cleanly', () => {
-  assert.ok(RAMADAN_JOURNEY_STEPS.filter((s) => s.track === 'deen').length >= 5);
-  assert.ok(RAMADAN_JOURNEY_STEPS.filter((s) => s.track === 'dunya').length >= 5);
+test('Ramadan Bonds Journey covers expanded Deen and Dunya tracks, filters by track/status, and persists assignments and private notes', () => {
+  assert.ok(RAMADAN_JOURNEY_STEPS.filter((s) => s.track === 'deen').length >= 7);
+  assert.ok(RAMADAN_JOURNEY_STEPS.filter((s) => s.track === 'dunya').length >= 7);
+  for (const pillar of PILLARS) {
+    assert.ok(RAMADAN_JOURNEY_STEPS.some((s) => s.pillar === pillar), `missing journey pillar ${pillar}`);
+  }
   withMemoryStorage((store) => {
     const first = loadPromptsProgress();
     assert.equal(first.status, 'ok');
     assert.equal(first.progress.completedChallengeIds.length, 0);
     assert.deepEqual(first.progress.assignedPeople, {});
+    assert.deepEqual(first.progress.stepNotes, {});
 
     const stepId = RAMADAN_JOURNEY_STEPS[0].id;
     const nextIds = toggleProgressId([], stepId);
     const assigned = assignPersonToStep({}, stepId, SEED_PEOPLE[0].id);
+    const notes = setStepNote({}, stepId, 'Called before Maghrib and shared a warm laugh.');
     savePromptsProgress({
       completedPromptIds: [CONNECTION_PROMPTS[0].id],
       completedChallengeIds: nextIds,
       assignedPeople: assigned,
+      stepNotes: notes,
     });
+
+    assert.equal(filterJourneySteps(RAMADAN_JOURNEY_STEPS, { status: 'fulfilled' }, nextIds).length, 1);
+    assert.equal(
+      filterJourneySteps(RAMADAN_JOURNEY_STEPS, { status: 'in_progress' }, nextIds).length,
+      RAMADAN_JOURNEY_STEPS.length - 1,
+    );
+    assert.equal(
+      filterJourneySteps(RAMADAN_JOURNEY_STEPS, { track: 'dunya', status: 'fulfilled' }, nextIds).length,
+      0,
+    );
 
     const reloaded = loadPromptsProgress();
     assert.equal(reloaded.status, 'ok');
     assert.deepEqual(reloaded.progress.completedChallengeIds, [stepId]);
     assert.equal(reloaded.progress.assignedPeople[stepId], SEED_PEOPLE[0].id);
+    assert.equal(reloaded.progress.stepNotes[stepId], 'Called before Maghrib and shared a warm laugh.');
 
-    // Backward-compatible with legacy saved payloads lacking assignedPeople
+    // Backward-compatible with legacy saved payloads lacking assignedPeople and stepNotes
     store.set(PROMPTS_PROGRESS_KEY, JSON.stringify({ version: 1, completedPromptIds: [], completedChallengeIds: [stepId] }));
     const legacy = loadPromptsProgress();
     assert.equal(legacy.status, 'ok');
     assert.deepEqual(legacy.progress.assignedPeople, {});
+    assert.deepEqual(legacy.progress.stepNotes, {});
 
     store.set(PROMPTS_PROGRESS_KEY, 'not-json');
     assert.equal(loadPromptsProgress().status, 'corrupt');
