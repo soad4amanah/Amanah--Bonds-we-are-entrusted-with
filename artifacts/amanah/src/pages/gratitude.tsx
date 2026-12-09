@@ -22,6 +22,13 @@ const PILLAR_ICON: Record<Pillar, typeof Heart> = {
   Express: MessageCircleHeart,
 };
 
+const STARTER_PROMPTS = [
+  'Someone who made today lighter was...',
+  'A small kindness I noticed this week...',
+  'A memory with someone I want to keep close...',
+  'Something I never thanked someone for...',
+];
+
 function statusOf(p: Person) {
   if (isDue(p)) return { label: 'Due for a check-in', short: 'Due', cls: 'bg-accent text-accent-foreground' };
   if (isSoon(p)) return { label: `In ${daysUntil(p)} day${daysUntil(p) === 1 ? '' : 's'}`, short: 'Soon', cls: 'bg-[hsl(44_60%_86%)] text-[hsl(36_50%_26%)]' };
@@ -40,6 +47,7 @@ export default function GratitudePage() {
   // Composer state (consumes any handoff draft from Connection Prompts)
   const [initialDraft] = useState(consumeGratitudeDraft);
   const [text, setText] = useState(initialDraft?.text ?? '');
+  const reflectionRef = useRef<HTMLTextAreaElement>(null);
   const [pillar, setPillar] = useState<Pillar | undefined>(initialDraft?.pillar);
   const [personId, setPersonId] = useState<string | undefined>(initialDraft?.personId);
   const [promptId, setPromptId] = useState<string | undefined>(initialDraft?.promptId);
@@ -190,6 +198,16 @@ export default function GratitudePage() {
     }
   };
 
+  const useStarterPrompt = (starter: string) => {
+    setText(starter);
+    window.requestAnimationFrame(() => {
+      const textarea = reflectionRef.current;
+      if (!textarea) return;
+      textarea.focus();
+      textarea.setSelectionRange(starter.length, starter.length);
+    });
+  };
+
   return (
     <div className="mt-6 space-y-6">
       {/* Header */}
@@ -240,7 +258,23 @@ export default function GratitudePage() {
           Note a kindness, a memory, or something you're thankful for today. Link a person or pillar if you'd like.
         </p>
 
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Reflection starters">
+          {STARTER_PROMPTS.map((starter) => (
+            <button
+              key={starter}
+              type="button"
+              disabled={!!loadError}
+              onClick={() => useStarterPrompt(starter)}
+              data-testid={`button-gratitude-starter-${STARTER_PROMPTS.indexOf(starter) + 1}`}
+              className="rounded-full border border-card-border bg-background/75 px-3 py-1.5 text-xs text-foreground/80 hover:bg-secondary hover:text-foreground transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            >
+              {starter}
+            </button>
+          ))}
+        </div>
+
         <textarea
+          ref={reflectionRef}
           id="gratitude-input"
           data-testid="input-gratitude-text"
           rows={3}

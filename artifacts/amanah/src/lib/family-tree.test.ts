@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { seedPeople, ROOT_ID, type Person } from './people.ts';
 import { buildTreeLayout, getDirectConnections, getPathToYou, getTreeFocusState, isTreeEdgeHighlighted, matchesTreeFilter, TREE_FILTERS } from './family-tree.ts';
 import { getMahramAwareness } from './mahram.ts';
-import { buildExportSvg } from './tree-export.ts';
+import { buildExportSvg, buildFocusedExportLayout } from './tree-export.ts';
 
 const people = seedPeople();
 const layout = buildTreeLayout(people);
@@ -174,4 +174,43 @@ test('clean export contains the tree but excludes check-in badges and private ca
   const unsafe = buildExportSvg(buildTreeLayout([{ ...aunt, name: '<img onerror="bad">', id: 'unsafe', parentId: ROOT_ID }])).svg;
   assert.ok(!unsafe.includes('<img'));
   assert.match(unsafe, /&lt;img/);
+});
+
+test('filtered tree exports keep only highlighted nodes and connecting lines, then compact empty tiers', () => {
+  const focus = getTreeFocusState(layout, people, ROOT_ID, 'Friends');
+  const filtered = buildFocusedExportLayout(layout, focus, 'Friends');
+  const expectedIds = new Set([...focus.primaryNodeIds, ...focus.secondaryNodeIds]);
+
+  assert.ok(filtered.nodes.length < layout.nodes.length);
+  assert.ok(filtered.nodes.every((node) => expectedIds.has(node.id)));
+  assert.ok(filtered.edges.every((edge) =>
+    expectedIds.has(edge.source) && expectedIds.has(edge.target) &&
+    (focus.primaryEdgeIds.has(edge.id) || focus.secondaryEdgeIds.has(edge.id)),
+  ));
+  assert.equal(filtered.label, 'Friends');
+  assert.ok(filtered.height < layout.height);
+  assert.ok(filtered.width < layout.width);
+
+  const { svg } = buildExportSvg(filtered);
+  assert.ok(svg.includes('Family Tree · Friends'));
+  assert.equal(svg.includes('Due for a check-in'), false);
+});
+
+test('focused tree exports include the selected path and relevant outgoing connections only', () => {
+  const focus = getTreeFocusState(layout, people, cousin.id, 'All');
+  const focused = buildFocusedExportLayout(layout, focus, cousin.name);
+  const visibleIds = new Set([...focus.primaryNodeIds, ...focus.secondaryNodeIds]);
+  const expectedEdges = new Set([...focus.primaryEdgeIds, ...focus.secondaryEdgeIds]);
+
+  assert.ok(focused.nodes.length < layout.nodes.length);
+  assert.ok(focused.nodes.every((node) => visibleIds.has(node.id)));
+  assert.ok(focused.edges.every((edge) => expectedEdges.has(edge.id)));
+  assert.ok(focused.edges.some((edge) => edge.target === cousin.id));
+  assert.equal(buildExportSvg(focused).svg.includes(cousin.name), true);
+});
+
+test('unrestricted tree export retains the full original layout', () => {
+  const focus = getTreeFocusState(layout, people, ROOT_ID, 'All');
+  assert.equal(focus.hasFocus, false);
+  assert.equal(buildFocusedExportLayout(layout, focus).nodes.length, layout.nodes.length);
 });

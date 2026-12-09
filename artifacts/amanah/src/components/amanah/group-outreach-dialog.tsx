@@ -272,26 +272,50 @@ export function GroupOutreachDialog({
               {copied ? 'Copied message' : 'Copy Group Message'}
             </button>
 
-            {smsHref && (
+            {smsHref ? (
               <a
                 href={smsHref}
                 data-testid="link-outreach-sms"
+                title={`Open Messages with ${phones.length} selected ${phones.length === 1 ? 'number' : 'numbers'} and this draft`}
                 className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/80 px-3.5 py-2 text-xs font-medium hover:bg-secondary transition"
               >
                 <MessageSquare className="h-3.5 w-3.5 text-accent" aria-hidden />
-                Open SMS draft ({phones.length})
+                Open in Messages ({phones.length})
               </a>
+            ) : (
+              <button
+                type="button"
+                disabled
+                data-testid="button-outreach-sms-unavailable"
+                title="Select someone with a manually saved phone number to open Messages"
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/50 px-3.5 py-2 text-xs font-medium text-muted-foreground disabled:opacity-60"
+              >
+                <MessageSquare className="h-3.5 w-3.5" aria-hidden />
+                Open in Messages
+              </button>
             )}
 
-            {mailtoHref && (
+            {mailtoHref ? (
               <a
                 href={mailtoHref}
                 data-testid="link-outreach-mailto"
+                title={`Open Email with ${emails.length} selected ${emails.length === 1 ? 'address' : 'addresses'} and this draft`}
                 className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/80 px-3.5 py-2 text-xs font-medium hover:bg-secondary transition"
               >
                 <Mail className="h-3.5 w-3.5 text-accent" aria-hidden />
-                Open email draft ({emails.length})
+                Open in Email ({emails.length})
               </a>
+            ) : (
+              <button
+                type="button"
+                disabled
+                data-testid="button-outreach-email-unavailable"
+                title="Select someone with a manually saved email address to open Email"
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/50 px-3.5 py-2 text-xs font-medium text-muted-foreground disabled:opacity-60"
+              >
+                <Mail className="h-3.5 w-3.5" aria-hidden />
+                Open in Email
+              </button>
             )}
           </div>
 

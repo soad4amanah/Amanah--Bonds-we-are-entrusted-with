@@ -11,7 +11,7 @@ import {
   type BondKind, type TreeFilter,
 } from '@/lib/family-tree';
 import { getMahramAwareness, type AwarenessResult, type UserGender } from '@/lib/mahram';
-import { BRANCH_TINT, exportTreePng, printTree } from '@/lib/tree-export';
+import { BRANCH_TINT, buildFocusedExportLayout, exportTreePng, printTree } from '@/lib/tree-export';
 import { AMANAH_DATA_IMPORTED_EVENT } from '@/lib/backup';
 import { PersonDialog } from '@/components/amanah/person-dialog';
 import { ConfirmDialog } from '@/components/amanah/confirm-dialog';
@@ -255,9 +255,20 @@ export default function FamilyTreePage() {
     setBusy(kind);
     setExportError(null);
     try {
-      if (kind === 'png') await exportTreePng(layout);
-      else await printTree(layout);
-      if (kind === 'png') toast({ title: 'Tree image saved', description: 'A clean PNG of your whole circle, without check-in badges.' });
+      const exportLabel = filter !== 'All' ? filter : selected?.name;
+      const exportLayout = focus.hasFocus
+        ? buildFocusedExportLayout(layout, focus, exportLabel)
+        : layout;
+      if (kind === 'png') await exportTreePng(exportLayout);
+      else await printTree(exportLayout);
+      if (kind === 'png') {
+        toast({
+          title: 'Tree image saved',
+          description: focus.hasFocus
+            ? `Saved the highlighted ${exportLabel ? `${exportLabel} view` : 'view'} without check-in badges.`
+            : 'Saved the full circle without check-in badges.',
+        });
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setExportError(`${kind === 'png' ? 'Saving the image' : 'Printing'} did not work: ${msg}`);
