@@ -1,20 +1,21 @@
 # Amanah (أمانة) — The Bonds We Are Entrusted With
 
-Amanah is an intentional relationship-care companion built for the **BuildGood Ramadan Global Buildathon** (**Productivity** track).
+A personal relationship-care companion built for the **BuildGood Ramadan Global Buildathon** (**Productivity** track, Dec 7–13, 2026).
 
-The Productivity track asks: *"Does it help people get more of what matters done?"*—helping people make the most of their time in Ramadan for their *deen* or *dunya*. Amanah answers this by helping people make intentional time for relationships, gratitude, and family responsibilities around four connected pillars—**Remember**, **Appreciate**, **Reconnect**, and **Express**—without guilt-based prompts, relationship rankings, or performance scores.
+## Why Amanah
+Between busy schedules, competing responsibilities, and noisy social feeds, good intentions toward family, friends, and community can easily slip by—not from a lack of love, but from everyday friction. **Amanah** (*trust* or *responsibility*) helps people turn quiet intentions into calm, meaningful action around four pillars: **Remember**, **Appreciate**, **Reconnect**, and **Express**.
 
-## Core Features
-- **Unified People Model:** Store each person once with multiple roles/tags (such as *Family*, *Aunt*, *Neighbor*, *Friend*, or *Mentor*) and relationship links without duplicate profiles.
-- **My People & Check-ins:** Track check-in rhythms, last-contact timing, care notes, filters, and search with one-click check-in logging.
-- **Interactive Family Tree:** Explore visual relationship connections, paths, and filtered views built on the same underlying people data.
-- **Gratitude Journal & Connection Prompts:** Keep private reflections and thoughtful outreach ideas in one calm workspace.
+The Productivity track asks: *"Does it help people get more of what matters done?"* Amanah answers this by helping people make intentional time for relationships, gratitude, and family responsibilities across *deen* and *dunya*—so productivity includes the people entrusted to our care, not just tasks on a list.
 
-## Design & Privacy Principles
-- **Private by default:** Data is stored locally in the browser (`localStorage`) with no automatic messaging or unauthorized monitoring.
-- **No guilt or scoring:** Designed to encourage gentle, intentional care rather than streaks, guilt notifications, or social comparisons.
-- **Inclusive & respectful:** Built to be welcoming for both Muslims and non-Muslims; optional Islamic or family-tie notes are clearly framed and never presented as definitive rulings or *fatwas*.
+## Key Features
+- **Unified People & Check-ins:** Store each person once with multiple roles/tags, optional manual phone/email (with zero device contact or inbox permissions), check-in rhythms, care notes, and one-click check-in logging.
+- **Interactive Family Tree:** Explore visual relationship tiers, paths, filters, optional kinship/Mahram awareness notes, pan/zoom, print, and clean image export on top of the same people store.
+- **Gratitude Journal & Group Outreach:** Keep private reflections linked to people or pillars, and prepare gentle group messages by circle without automated sending.
+- **Connection Prompts (Ramadan & Year-Round Modes):** Switch between **Ramadan Mode** (*Deen* & *Dunya* reflections, kinship ties like *silat ar-rahim*, *du'a*, and practical readiness before or during Ramadan) and **Year-Round Mode** (intentions rooted in Islamic principles—honoring trust, gratitude, keeping one's word, gentleness, and care for others—written warmly for both Muslims and non-Muslims).
+- **Dated JSON Export & Import:** Export a timestamped backup (`amanah-data-YYYY-MM-DD.json`) or import/replace local data anytime.
 
-## Buildathon Context
-Built from scratch during BuildGood Build Week (**December 7–13, 2026**) using Replit.
-```[cite: 12, 13, 14]
+## Design Principles
+- **Responsibility over engagement:** Encourages real-world care, visits, and kindness rather than screen time.
+- **No guilt or scoring:** No streaks, rankings, performance scores, or guilt notifications.
+- **Private by default:** Stored locally in the browser (`localStorage`) with zero automatic messaging or unauthorized monitoring.
+- **Inclusive & non-fatwa:** Welcoming to Muslims and non-Muslims; optional Islamic notes and kinship references are never presented as definitive rulings or *fatwas*.
