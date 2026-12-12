@@ -19,3 +19,8 @@ The Productivity track asks: *"Does it help people get more of what matters done
 - **No guilt or scoring:** No streaks, rankings, performance scores, or guilt notifications.
 - **Private by default:** Stored locally in the browser (`localStorage`) with zero automatic messaging or unauthorized monitoring.
 - **Inclusive & non-fatwa:** Welcoming to Muslims and non-Muslims; optional Islamic notes and kinship references are never presented as definitive rulings or *fatwas*.
+
+## Ownership & Terms
+- **Copyright:** © 2026 Soad / Amanah (أمانة). All rights reserved unless a separate license file is added to this repository.
+- **Originality & Build Context:** Built from scratch during the BuildGood Ramadan Global Buildathon (December 7–13, 2026), with commit history available in this public repository.
+- **Privacy & Sample Data:** All demo entries use sample/placeholder data, and app data is stored locally in the user's browser (`localStorage`) rather than in the repository.
